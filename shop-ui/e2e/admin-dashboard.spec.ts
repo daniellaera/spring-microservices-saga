@@ -47,11 +47,11 @@ test('a load leaves the focus and the scroll position alone', async ({ page }) =
   expect(await page.evaluate(() => [document.activeElement?.tagName, window.scrollY])).toEqual(['BODY', 0]);
 });
 
-test('an admin and a visitor contact nobody but the shop: Stripe is for customers', async ({ page, browser }) => {
+test('an admin and a visitor contact nobody but the shop: Stripe is for customers', async ({ page, browser, baseURL }) => {
   const visitor = await browser.newPage();
   const others: string[] = [];
   for (const tab of [page, visitor]) {
-    tab.on('request', request => new URL(request.url()).host !== 'localhost:18081' && others.push(request.url()));
+    tab.on('request', request => new URL(request.url()).origin !== new URL(baseURL!).origin && others.push(request.url()));
   }
   await stubDashboardApi(page);
   await page.goto('/dashboard');
