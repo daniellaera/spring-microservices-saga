@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { CardModule } from 'primeng/card';
@@ -56,6 +56,12 @@ export class AuditComponent implements OnInit, OnDestroy {
   search = '';
   eventType: string | null = null;
   serviceName: string | null = null;
+
+  constructor() {
+    // the dashboard links to the events of a saga step
+    const eventType = inject(ActivatedRoute).snapshot.queryParamMap.get('eventType');
+    this.eventType = EVENT_TYPES.find(type => type === eventType) ?? null;
+  }
 
   ngOnInit(): void {
     // The latest query wins: an answer to an older one is dropped. A failed request is caught inside the switchMap,

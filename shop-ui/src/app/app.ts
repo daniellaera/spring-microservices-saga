@@ -22,7 +22,7 @@ import { NavbarComponent } from './layout/navbar/navbar.component';
   ],
   providers: [MessageService, CheckoutService, OrderTracker],
   template: `
-    <p-confirmDialog />
+    <p-confirmDialog [pt]="confirmAttributes" />
     <app-navbar />
     <main>
       <router-outlet />
@@ -42,6 +42,9 @@ export class App {
   private messages = inject(MessageService);
   protected cart = inject(CartService);
   protected checkout = inject(CheckoutService);
+
+  // PrimeNG puts role=alertdialog on the element around the dialog too, where it has no name and never goes away
+  protected confirmAttributes = { host: { role: 'presentation' } };
 
   protected isCustomer = computed(() => this.auth.isLoggedIn() && !this.auth.isAdmin());
 

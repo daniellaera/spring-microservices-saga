@@ -1,0 +1,26 @@
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin-bottom: -1rem; }
+h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.015em; }
+.top app-choice { margin-left: auto; }
+
+// The two places to work in have a surface; everything else sits on the page
+.sheet {
+  padding: 1.5rem;
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius);
+  background: var(--shop-panel);
+}
+
+.charts {
+  --chart-surface: var(--shop-ground);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 2.25rem 3rem;
+}
+
+@media (max-width: 767px) {
+  .page { gap: 1.75rem; }
+  .top app-choice { margin-left: 0; }
+  .sheet { margin-inline: -1rem; padding: 1.25rem 1rem; border-inline: 0; border-radius: 0; }
+}

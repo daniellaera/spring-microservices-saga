@@ -1,16 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { DrawerModule } from 'primeng/drawer';
 import { take } from 'rxjs';
 import { CartService } from '../../core/services/cart.service';
 import { CheckoutService } from '../../core/services/checkout.service';
 import { handleHttpError } from '../../core/utils/error-handler.util';
 import { MoneyPipe } from '../../shared/format.pipes';
+import { SidePanelComponent } from '../../shared/side-panel.component';
 
 @Component({
   selector: 'app-cart-drawer',
-  imports: [ButtonModule, DrawerModule, MoneyPipe],
+  imports: [ButtonModule, SidePanelComponent, MoneyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     ul { list-style: none; margin: 0; padding: 0; }
@@ -25,8 +25,7 @@ import { MoneyPipe } from '../../shared/format.pipes';
     .field-error { margin: 0 0 1rem; }
   `,
   template: `
-    <p-drawer [visible]="cart.cartVisible()" (visibleChange)="cart.cartVisible.set($event)"
-              header="Your Cart" position="right" [style]="{ width: 'min(400px, 100vw)' }">
+    <app-side-panel [open]="cart.cartVisible()" heading="Your cart" width="400px" (closed)="cart.cartVisible.set(false)">
       @if (cart.cart(); as content) {
         @if (content.items.length) {
           <p class="quiet">Kept for {{ content.expiresIn }}</p>
@@ -63,7 +62,7 @@ import { MoneyPipe } from '../../shared/format.pipes';
       } @else {
         <p class="quiet">Your cart is empty.</p>
       }
-    </p-drawer>
+    </app-side-panel>
   `
 })
 export class CartDrawerComponent {

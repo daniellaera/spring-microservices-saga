@@ -1,0 +1,36 @@
+<div class="page">
+  <div class="top">
+    <h1>Dashboard</h1>
+    <app-live-indicator />
+    <app-choice label="Period" [options]="periods" [value]="view().period" (changed)="choosePeriod($event)" />
+  </div>
+
+  <app-needs-attention [saga]="saga" [orders]="orders" [products]="products" (retry)="load()" />
+
+  <app-panel class="figures" [heading]="'Sales, ' + period().name" what="the sales figures" [block]="orders">
+    @if (orders.data(); as stats) { <app-key-figures [stats]="stats" [previous]="period().previous" /> }
+  </app-panel>
+
+  <app-panel class="sheet" heading="The saga of these orders" what="the saga" [block]="saga" style="--panel-height: 22rem">
+    @if (saga.data(); as stats) { <app-saga-flow [stats]="stats" [pulse]="pulse()" (picked)="openStep($event)" /> }
+  </app-panel>
+
+  <div class="charts">
+    <app-panel [heading]="'Revenue ' + charts().per" what="the revenue over time" [block]="orders" style="--panel-height: 14rem">
+      <app-time-chart kind="area" [caption]="'Revenue ' + charts().per" [summary]="charts().revenueSummary"
+                      [buckets]="charts().buckets" [series]="charts().revenue" [format]="money" [axisFormat]="moneyCompact" [height]="232" />
+    </app-panel>
+    <app-panel [heading]="'Orders ' + charts().per" what="the orders over time" [block]="orders" style="--panel-height: 14rem">
+      <app-time-chart kind="bars" [caption]="'Orders ' + charts().per" [summary]="charts().outcomeSummary" [integers]="true"
+                      [buckets]="charts().buckets" [series]="charts().outcomes" [format]="count" [axisFormat]="count" />
+    </app-panel>
+  </div>
+
+  <app-panel heading="Top products" what="the top products" [block]="orders" style="--panel-height: 12rem">
+    @if (orders.data(); as stats) { <app-top-products [top]="stats.topProducts" [products]="products.data()" /> }
+  </app-panel>
+
+  <app-admin-orders class="sheet" [view]="view()" (changed)="change($event)" />
+</div>
+
+<app-order-details [orderId]="view().order" [admin]="true" [version]="orderVersion()" (closed)="change({ order: null })" />

@@ -1,5 +1,6 @@
-<div class="p-4">
-  <p-card header="Audit Trail">
+<div class="page">
+  <p-card>
+    <h1 class="m-0 mb-3 text-xl">Audit Trail</h1>
     <div style="overflow-x:auto; -webkit-overflow-scrolling:touch">
     <p-table
       [value]="events"
@@ -46,13 +47,14 @@
             [rounded]="true"
             [loading]="loading()"
             (onClick)="loadEvents()"
+            ariaLabel="Refresh"
             title="Refresh" />
         </div>
       </ng-template>
 
       <ng-template pTemplate="header">
         <tr>
-          <th style="width:3rem"></th>
+          <th style="width:3rem"><span class="visually-hidden">Payload</span></th>
           <th>Timestamp</th>
           <th>Event</th>
           <th>User</th>
@@ -66,6 +68,7 @@
           <td>
             <p-button
               [pRowToggler]="event"
+              [ariaLabel]="(expanded ? 'Hide' : 'Show') + ' the payload of ' + event.eventType + ' ' + event.entityId"
               [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
               [text]="true"
               [rounded]="true" />
