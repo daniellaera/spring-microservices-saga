@@ -2,10 +2,14 @@ package com.daniellaera.orderservice.adapter.out.persistence;
 
 import com.daniellaera.orderservice.TestcontainersConfiguration;
 import com.daniellaera.orderservice.domain.model.Order;
+import com.daniellaera.orderservice.domain.model.OrderFilter;
 import com.daniellaera.orderservice.domain.model.OrderItem;
+import com.daniellaera.orderservice.domain.model.OrderSort;
 import com.daniellaera.orderservice.domain.model.OrderStatus;
 import com.daniellaera.orderservice.domain.model.PageQuery;
 import com.daniellaera.orderservice.domain.model.PageResult;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -14,10 +18,15 @@ import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.TimeZone;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -91,8 +100,8 @@ class OrderPersistenceAdapterITTest {
         Long newest = persistAt("bob@test.com", LocalDateTime.of(2025, 3, 1, 10, 0));
         Long middle = persistAt("alice@test.com", LocalDateTime.of(2025, 2, 1, 10, 0));
 
-        PageResult<Order> first = adapter.findAll(new PageQuery(0, 2));
-        PageResult<Order> second = adapter.findAll(new PageQuery(1, 2));
+        PageResult<Order> first = adapter.findAll(OrderFilter.none(), OrderSort.NEWEST_FIRST, new PageQuery(0, 2));
+        PageResult<Order> second = adapter.findAll(OrderFilter.none(), OrderSort.NEWEST_FIRST, new PageQuery(1, 2));
 
         assertThat(first.content()).extracting(Order::id).containsExactly(newest, middle);
         assertThat(first.page()).isEqualTo(0);
@@ -117,6 +126,113 @@ class OrderPersistenceAdapterITTest {
         assertThat(result.content()).allSatisfy(o -> assertThat(o.userEmail()).isEqualTo("alice@test.com"));
         assertThat(result.totalElements()).isEqualTo(2);
         assertThat(result.totalPages()).isEqualTo(1);
+    }
+
+    @Test
+    void findAll_filtersByStatusAndPeriod_theEndExcluded() {
+        Long atStart = persistAt("a@test.com", LocalDateTime.of(2025, 3, 1, 0, 0));
+        Long confirmed = persistAt("a@test.com", LocalDateTime.of(2025, 3, 1, 12, 0));
+        persistAt("a@test.com", LocalDateTime.of(2025, 3, 2, 0, 0));
+        confirm(confirmed);
+        Instant from = Instant.parse("2025-03-01T00:00:00Z");
+        Instant to = Instant.parse("2025-03-02T00:00:00Z");
+
+        assertThat(ids(new OrderFilter(null, null, from, to))).containsExactly(confirmed, atStart);
+        assertThat(ids(new OrderFilter(OrderStatus.CONFIRMED, null, from, to))).containsExactly(confirmed);
+        assertThat(ids(new OrderFilter(OrderStatus.CANCELLED, null, null, null))).isEmpty();
+    }
+
+    @Test
+    void findAll_searchesTheIdTheEmailAndEveryProduct() {
+        Long first = adapter.save(Order.place("alice@test.com", null, List.of(
+                OrderItem.of("iPhone 16", 1, BigDecimal.TEN), OrderItem.of("Case 100%", 1, BigDecimal.ONE)))).id();
+        Long second = adapter.save(Order.place("bob_b@test.com", null, List.of(
+                OrderItem.of("iPad", 1, BigDecimal.TEN)))).id();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(search("#" + first)).containsExactly(first);
+        assertThat(search(" " + second + " ")).contains(second);
+        assertThat(search("ALICE")).containsExactly(first);
+        assertThat(search("ipad")).containsExactly(second);
+        assertThat(search("case")).as("not the first item").containsExactly(first);
+        // the wildcards of LIKE are ordinary characters
+        assertThat(search("100%")).containsExactly(first);
+        assertThat(search("%")).containsExactly(first);
+        assertThat(search("bob_b")).containsExactly(second);
+        assertThat(search("alic_")).isEmpty();
+        // longer than any id
+        assertThat(search("99999999999999999999")).isEmpty();
+    }
+
+    @Test
+    void findAll_sortsByTotal_ordersWithoutOneLast_andTiesById() {
+        LocalDateTime sameTime = LocalDateTime.of(2025, 1, 1, 10, 0);
+        Long ten = persistAt("a@test.com", sameTime);
+        Long alsoTen = persistAt("a@test.com", sameTime);
+        Long none = persistAt("a@test.com", sameTime);
+        Long hundred = persistAt("a@test.com", sameTime);
+        update("update orders set total_amount = null where id = :id", none);
+        update("update orders set total_amount = 100 where id = :id", hundred);
+
+        assertThat(sorted(OrderSort.HIGHEST_TOTAL)).containsExactly(hundred, alsoTen, ten, none);
+        assertThat(sorted(OrderSort.LOWEST_TOTAL)).containsExactly(alsoTen, ten, hundred, none);
+        assertThat(sorted(OrderSort.NEWEST_FIRST)).containsExactly(hundred, none, alsoTen, ten);
+        assertThat(sorted(OrderSort.OLDEST_FIRST)).containsExactly(ten, alsoTen, none, hundred);
+    }
+
+    // It used to be one query per order for its items: 22 statements for this page
+    @Test
+    void aPageOfOrders_loadsItsItemsInOneQuery() {
+        for (int i = 0; i < 25; i++) {
+            persistAt("a@test.com", LocalDateTime.of(2025, 1, 1, 10, i));
+        }
+        Statistics statistics = entityManager.getEntityManager().getEntityManagerFactory()
+                .unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+
+        PageResult<Order> page = adapter.findAll(OrderFilter.none(), OrderSort.NEWEST_FIRST, new PageQuery(0, 20));
+
+        assertThat(page.content()).hasSize(20).allSatisfy(o -> assertThat(o.items()).hasSize(1));
+        assertThat(statistics.getPrepareStatementCount()).as("the page, its items, the count").isEqualTo(3);
+    }
+
+    @Test
+    void createdAt_isStoredInUtc_whateverTheZoneOfTheJvm() {
+        TimeZone zone = TimeZone.getDefault();
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"));
+            LocalDateTime createdAt = adapter.save(Order.place("a@test.com", null, List.of(
+                    OrderItem.of("Item", 1, BigDecimal.TEN)))).createdAt();
+
+            assertThat(createdAt).isCloseTo(LocalDateTime.now(ZoneOffset.UTC), within(1, ChronoUnit.MINUTES));
+        } finally {
+            TimeZone.setDefault(zone);
+        }
+    }
+
+    private List<Long> ids(OrderFilter filter) {
+        return adapter.findAll(filter, OrderSort.NEWEST_FIRST, new PageQuery(0, 10)).content().stream()
+                .map(Order::id).toList();
+    }
+
+    private List<Long> search(String q) {
+        return ids(new OrderFilter(null, q, null, null));
+    }
+
+    private List<Long> sorted(OrderSort sort) {
+        return adapter.findAll(OrderFilter.none(), sort, new PageQuery(0, 10)).content().stream()
+                .map(Order::id).toList();
+    }
+
+    private void confirm(Long id) {
+        update("update orders set status = 'CONFIRMED' where id = :id", id);
+    }
+
+    private void update(String sql, Long id) {
+        entityManager.getEntityManager().createNativeQuery(sql).setParameter("id", id).executeUpdate();
+        entityManager.clear();
     }
 
     // createdAt comes from @PrePersist, so pin it afterwards to make the sort deterministic

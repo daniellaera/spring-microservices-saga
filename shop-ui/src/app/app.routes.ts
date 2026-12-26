@@ -1,5 +1,7 @@
+import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import { authGuard } from './core/guards/auth.guard';
+import { AuthService } from './core/services/auth.service';
 
 export const routes: Routes = [
   { path: '', redirectTo: '/dashboard', pathMatch: 'full' },
@@ -15,11 +17,20 @@ export const routes: Routes = [
       import('./features/auth/register/register.component')
         .then(m => m.RegisterComponent)
   },
+  // two pages behind one address: a customer never downloads the admins'
   {
     path: 'dashboard',
     loadComponent: () =>
-      import('./features/dashboard/dashboard.component')
-        .then(m => m.DashboardComponent),
+      import('./features/admin/admin-dashboard.component')
+        .then(m => m.AdminDashboardComponent),
+    canMatch: [() => inject(AuthService).isAdmin()],
+    canActivate: [authGuard]
+  },
+  {
+    path: 'dashboard',
+    loadComponent: () =>
+      import('./features/shop/shop.component')
+        .then(m => m.ShopComponent),
     canActivate: [authGuard]
   },
   {

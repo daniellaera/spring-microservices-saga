@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -40,6 +41,8 @@ public class OrderJpaEntity extends BaseEntity {
     @Column(name = "payment_intent_id")
     private String paymentIntentId;
 
+    // batched: a page of orders loads its items in one query more, not in one per order
+    @BatchSize(size = 200)
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)
     private List<OrderItemJpaEntity> items = new ArrayList<>();
 }

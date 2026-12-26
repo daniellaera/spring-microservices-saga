@@ -2,7 +2,8 @@ package com.daniellaera.gatewayservice.route;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
@@ -26,10 +27,11 @@ class OrderStreamRouteDownITTest extends RouteITSupport {
         System.clearProperty("ORDER_SERVICE_URI");
     }
 
-    @Test
-    void streamWhileOrderServiceIsDown_isAnswered503ByTheOrderStreamFallback() {
-        client().get().uri("/orders/stream")
-                .header("Authorization", "Bearer " + token())
+    @ParameterizedTest
+    @CsvSource({"/orders/stream, USER", "/orders/stream/all, ADMIN"})
+    void streamWhileOrderServiceIsDown_isAnswered503ByTheOrderStreamFallback(String path, String role) {
+        client().get().uri(path)
+                .header("Authorization", "Bearer " + token("someone@test.com", role))
                 .accept(MediaType.TEXT_EVENT_STREAM)
                 .exchange()
                 .expectStatus().isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)

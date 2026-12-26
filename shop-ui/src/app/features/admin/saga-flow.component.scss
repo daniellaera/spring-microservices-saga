@@ -1,0 +1,45 @@
+:host { display: block; min-width: 0; }
+
+.times { margin: 0 0 1.25rem; color: var(--shop-muted); }
+.times b { color: var(--shop-text); font-weight: 600; }
+.note { margin: 1rem 0 0; color: var(--shop-muted); }
+
+.flow { position: relative; }
+svg { position: absolute; inset: 0; }
+path { fill: none; }
+.main { stroke: var(--shop-accent); }
+.back { stroke: var(--shop-bad-mark); }
+.unused { stroke: var(--shop-line-strong); }
+.arrow { stroke: var(--shop-muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.flow button {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--shop-radius);
+  background: none;
+  color: var(--shop-text);
+  text-align: left;
+  cursor: pointer;
+
+  &.end { align-items: flex-end; text-align: right; }
+  &:hover span { text-decoration: underline; }
+
+  b { font-size: 1.6rem; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; }
+  span { color: var(--shop-muted); white-space: nowrap; }
+
+  &.back b { font-size: 1.25rem; }
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--shop-accent);
+  cursor: pointer;
+}
+.link:hover { text-decoration: underline; }

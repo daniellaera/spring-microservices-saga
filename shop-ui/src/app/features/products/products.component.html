@@ -1,207 +1,38 @@
-<p-toast />
-
-<div class="p-4" style="max-width:1000px; margin:0 auto">
-
-  <div class="flex align-items-center justify-content-between mb-4">
-    <div>
-      <h2 class="text-2xl font-bold m-0">Product Catalog</h2>
-      <p class="text-color-secondary mt-1 mb-0">
-        Manage inventory and stock
-      </p>
-    </div>
-    <div class="flex gap-2">
-      <p-button
-        label="Back"
-        icon="pi pi-arrow-left"
-        [text]="true"
-        routerLink="/dashboard" />
-      <p-button
-        label="Add product"
-        icon="pi pi-plus"
-        (onClick)="openAddDialog()" />
-    </div>
+<div class="page">
+  <div class="top">
+    <h1>Products</h1>
+    <p-button label="Add product" icon="pi pi-plus" (onClick)="adding.set(true)" />
   </div>
 
-  <p-card>
-    @if (loading) {
-      <div class="flex flex-column gap-2 p-3">
-        @for (i of [1,2,3,4,5]; track i) {
-          <p-skeleton height="2.5rem" />
-        }
-      </div>
+  <app-panel class="sheet" heading="Product Catalog" what="the products" [block]="products" style="--panel-height: 20rem">
+    @if (list().length) {
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Name</th><th scope="col" class="right">Price</th><th scope="col" class="right">In stock</th>
+            <th scope="col">Status</th><th scope="col"><span class="visually-hidden">Restock</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of list(); track product.id) {
+            <tr [id]="'product-row-' + product.id" data-testid="product-row" [class.pointed]="product.id === pointedAt()">
+              <td class="name">{{ product.name }}</td>
+              <td class="price right num">{{ product.price | money }}</td>
+              <td class="stock right num">{{ product.quantity }}</td>
+              <td class="status">
+                @if (product.quantity <= 0) { <p-tag value="Out of stock" severity="danger" /> }
+                @else if (product.quantity <= lowStock) { <p-tag value="Low stock" severity="warn" /> }
+                @else { <p-tag value="In stock" severity="success" /> }
+              </td>
+              <td class="restock"><app-restock [product]="product" (restocked)="load()" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <p class="none">No products yet. Add the first one.</p>
     }
-
-    @if (!loading) {
-      <div style="overflow-x:auto; -webkit-overflow-scrolling:touch">
-      <p-table [value]="products"
-               dataKey="id"
-               styleClass="p-datatable-sm"
-               responsiveLayout="scroll"
-               [tableStyle]="{'min-width':'100%'}">
-        <ng-template pTemplate="header">
-          <tr>
-            <th>Name</th>
-            <th style="width:100px">Stock</th>
-            <th style="width:120px">Price</th>
-            <th style="width:120px">Status</th>
-            <th style="width:120px">Actions</th>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="body" let-p>
-          <tr>
-            <td class="font-medium">{{ p.name }}</td>
-            <td>
-              <span [class]="p.quantity === 0 ? 'text-red-500 font-bold' :
-                             p.quantity <= 10 ? 'text-orange-500 font-semibold' : ''">
-                {{ p.quantity }}
-              </span>
-            </td>
-            <td class="font-semibold">
-              {{ p.price | number:'1.2-2' }} €
-            </td>
-            <td>
-              @if (p.quantity === 0) {
-                <p-tag value="Out of stock" severity="danger" />
-              } @else if (p.quantity <= 10) {
-                <p-tag value="Low stock" severity="warn" />
-              } @else {
-                <p-tag value="In stock" severity="success" />
-              }
-            </td>
-            <td>
-              <p-button
-                icon="pi pi-plus-circle"
-                label="Refill"
-                [text]="true"
-                severity="success"
-                (onClick)="openRestockDialog(p)" />
-            </td>
-          </tr>
-        </ng-template>
-        <ng-template pTemplate="emptymessage">
-          <tr>
-            <td colspan="5" class="text-center py-5">
-              <div class="flex flex-column align-items-center
-                          justify-content-center gap-3
-                          text-color-secondary">
-                <i class="pi pi-box text-5xl"></i>
-                <p class="text-lg m-0">No products available</p>
-                <p-button
-                  label="Add first product"
-                  icon="pi pi-plus"
-                  (onClick)="openAddDialog()" />
-              </div>
-            </td>
-          </tr>
-        </ng-template>
-      </p-table>
-      </div>
-    }
-  </p-card>
+  </app-panel>
 </div>
 
-<p-dialog
-  header="Add product"
-  [(visible)]="showAddDialog"
-  [modal]="true"
-  [style]="{width: 'min(440px, 95vw)'}">
-  <div class="flex flex-column gap-4 pt-2">
-    <div class="flex flex-column gap-2">
-      <label class="font-medium text-sm">Product name</label>
-      <input
-        pInputText
-        [(ngModel)]="newName"
-        placeholder="e.g. MacBook Pro M4"
-        class="w-full"
-        [class.ng-invalid]="nameError"
-        [class.ng-dirty]="nameError" />
-      @if (nameError) {
-        <small class="text-red-500">{{ nameError }}</small>
-      }
-    </div>
-    <div class="flex flex-column sm:flex-row gap-3">
-      <div class="flex flex-column gap-2 flex-1">
-        <label class="font-medium text-sm">Initial stock</label>
-        <p-inputNumber
-          [(ngModel)]="newQuantity"
-          [min]="1"
-          styleClass="w-full"
-          inputStyleClass="w-full" />
-      </div>
-      <div class="flex flex-column gap-2 flex-1">
-        <label class="font-medium text-sm">Price (€)</label>
-        <p-inputNumber
-          [(ngModel)]="newPrice"
-          [min]="0"
-          [minFractionDigits]="2"
-          [maxFractionDigits]="2"
-          styleClass="w-full"
-          inputStyleClass="w-full" />
-      </div>
-    </div>
-  </div>
-  <ng-template pTemplate="footer">
-    <p-button label="Cancel" [text]="true"
-              (onClick)="showAddDialog = false" />
-    <p-button label="Add product" icon="pi pi-plus"
-              [loading]="saving"
-              [disabled]="!newName.trim()"
-              (onClick)="addProduct()" />
-  </ng-template>
-</p-dialog>
-
-<p-dialog
-  header="Refill stock"
-  [(visible)]="showRestockDialog"
-  [modal]="true"
-  [style]="{width: 'min(380px, 95vw)'}">
-  <div class="flex flex-column gap-4 pt-2">
-    <div class="surface-50 border-round p-3">
-      <div class="font-semibold text-lg">
-        {{ selectedProductForRestock?.name }}
-      </div>
-      <div class="text-color-secondary text-sm mt-1">
-        Current stock:
-        <strong [class]="selectedProductForRestock?.quantity === 0 ?
-          'text-red-500' :
-          selectedProductForRestock?.quantity! <= 10 ?
-          'text-orange-500' : 'text-green-500'">
-          {{ selectedProductForRestock?.quantity }} units
-        </strong>
-      </div>
-    </div>
-
-    <div class="flex flex-column gap-2">
-      <label class="font-medium text-sm">
-        Quantity to add
-      </label>
-      <p-inputNumber
-        [(ngModel)]="restockQuantity"
-        [min]="1"
-        [max]="999"
-        styleClass="w-full"
-        inputStyleClass="w-full" />
-      <small class="text-color-secondary">
-        New total will be:
-        <strong>
-          {{ (selectedProductForRestock?.quantity ?? 0) + restockQuantity }}
-          units
-        </strong>
-      </small>
-    </div>
-  </div>
-
-  <ng-template pTemplate="footer">
-    <p-button
-      label="Cancel"
-      [text]="true"
-      (onClick)="showRestockDialog = false" />
-    <p-button
-      label="Refill stock"
-      icon="pi pi-plus-circle"
-      severity="success"
-      [loading]="restocking"
-      [disabled]="restockQuantity < 1"
-      (onClick)="restock()" />
-  </ng-template>
-</p-dialog>
+@if (adding()) { <app-add-product (closed)="adding.set(false)" (added)="load()" /> }

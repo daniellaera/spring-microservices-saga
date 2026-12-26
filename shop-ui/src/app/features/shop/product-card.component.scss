@@ -1,0 +1,55 @@
+:host { display: block; min-width: 0; }
+
+article {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 1.5rem 1.25rem 1.25rem;
+}
+
+// two lines are kept free, so that the prices of a row line up
+h3 {
+  min-height: 2.1em;
+  margin: 0;
+  font-size: 2.1rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+  span { display: block; color: var(--shop-muted); font-weight: 400; }
+}
+h3.long { min-height: 0; font-size: 1.35rem; letter-spacing: -0.02em; line-height: 1.15; }
+
+.facts { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0; }
+.price { font-size: 1.25rem; font-weight: 600; }
+.stock { color: var(--shop-muted); }
+.stock.low { color: var(--shop-warn); font-weight: 600; }
+
+.amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--shop-line);
+  label { flex: 1; color: var(--shop-muted); }
+}
+.total { flex: 1 0 100%; color: var(--shop-muted); strong { color: var(--shop-text); } }
+
+:host ::ng-deep .p-inputnumber-input { width: 3.5rem; text-align: center; }
+
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.actions ::ng-deep .p-button { width: 100%; padding-inline: 0.5rem; white-space: nowrap; }
+
+.sold-out {
+  h3, .price { color: var(--shop-muted); }
+  .stock { font-weight: 600; }
+  .actions { margin-top: auto; }
+}
+
+@media (max-width: 480px) {
+  h3 { min-height: 0; font-size: 1.75rem; span { display: inline; } }
+}

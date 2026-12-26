@@ -14,7 +14,8 @@ spring:
             - id: order-stream
               uri: ${ORDER_SERVICE_URI:http://localhost:8081}
               predicates:
-                - Path=/orders/stream
+                # a customer's own orders; /orders/stream/all, every order, is for admins (AdminPaths)
+                - Path=/orders/stream,/orders/stream/all
               metadata:
                 response-timeout: -1
                 connect-timeout: 5000
@@ -25,6 +26,24 @@ spring:
                   args:
                     name: order-stream-cb
                     fallbackUri: forward:/fallback/order-stream
+            - id: order-export
+              uri: ${ORDER_SERVICE_URI:http://localhost:8081}
+              predicates:
+                - Path=/orders/export
+              metadata:
+                response-timeout: 10000
+              # up to 5000 orders, at the speed of the browser's connection: a breaker of its own without the 1 s limit,
+              # so that a slow download is not cut, and never counts against the customers' orders (order-cb)
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: order-export-cb
+                    fallbackUri: forward:/fallback/orders
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 20
+                    redis-rate-limiter.requestedTokens: 1
             - id: order-service
               uri: ${ORDER_SERVICE_URI:http://localhost:8081}
               predicates:
@@ -105,12 +124,13 @@ spring:
                     name: audit-cb
                     fallbackUri: forward:/fallback/audit
 
-    # The order-stream route's breaker and its settings live here, next to the route, and not in config-server:
+    # The settings of the order-stream and order-export breakers live here, next to the routes, and not in config-server:
     # a gateway started against an older config-server would otherwise apply resilience4j's 1 s time limit
     circuitbreaker:
       resilience4j:
         disable-time-limiter-map:
           order-stream-cb: true
+          order-export-cb: true
     # config-server unavailable at startup (a host reboot, a deploy that restarts it too): retry for about 85 s, then
     # fail. The import stays mandatory, so the gateway never starts on its local defaults alone.
     config:

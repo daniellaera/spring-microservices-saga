@@ -1,0 +1,35 @@
+<div class="page">
+  <h1 class="visually-hidden">Shop</h1>
+
+  @for (order of current(); track order.id) {
+    <app-current-order class="current" [order]="order" (details)="openOrder.set(order.id)" (dismissed)="dismiss(order.id)" />
+  }
+
+  <app-panel heading="Products" what="the products" [block]="products" style="--panel-height: 28rem">
+    @if (catalog().length) {
+      <ul class="catalog">
+        @for (product of catalog(); track product.id) {
+          <li>
+            <app-product-card [product]="product" [quantity]="quantities()[product.id] ?? 1" [starting]="isStarting(product)"
+                              [busy]="checkout.starting()" [error]="errorOf(product)" (quantityChange)="setQuantity(product, $event)"
+                              (add)="addToCart(product)" (buy)="buyNow(product)" />
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="none">There is nothing for sale at the moment.</p>
+    }
+  </app-panel>
+
+  <!-- nothing about orders before the first one -->
+  @if (orders.failed() || myOrders()?.totalElements) {
+    <app-panel class="orders" heading="My orders" what="your orders" [block]="orders">
+      @if (myOrders(); as list) {
+        <app-my-orders [page]="list" [pageSize]="pageSize" [loading]="orders.loading()"
+                       (opened)="openOrder.set($event)" (turned)="loadOrders($event)" />
+      }
+    </app-panel>
+  }
+</div>
+
+<app-order-details [orderId]="openOrder()" [version]="version()" (closed)="openOrder.set(null)" />

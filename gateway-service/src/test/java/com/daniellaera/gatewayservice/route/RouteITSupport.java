@@ -88,9 +88,13 @@ abstract class RouteITSupport {
     }
 
     static String token() {
+        return token("user@test.com", "USER");
+    }
+
+    static String token(String email, String role) {
         return Jwts.builder()
-                .subject("user@test.com")
-                .claim("role", "USER")
+                .subject(email)
+                .claim("role", role)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + 60_000))
                 .signWith(Keys.hmacShaKeyFor(SECRET.getBytes()))

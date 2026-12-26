@@ -1,12 +1,16 @@
 package com.daniellaera.orderservice.application.fakes;
 
 import com.daniellaera.orderservice.domain.model.Order;
+import com.daniellaera.orderservice.domain.model.OrderFilter;
 import com.daniellaera.orderservice.domain.model.OrderItem;
+import com.daniellaera.orderservice.domain.model.OrderSort;
 import com.daniellaera.orderservice.domain.model.PageQuery;
 import com.daniellaera.orderservice.domain.model.PageResult;
 import com.daniellaera.orderservice.domain.port.out.OrderRepository;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -17,7 +21,7 @@ import java.util.stream.Stream;
 
 /**
  * Behaves like the persistence adapter: assigns ids and createdAt to new orders, only updates the status of
- * existing ones, sorts pages newest first and hands out copies, never the stored instances.
+ * existing ones, sorts and pages, and hands out copies, never the stored instances.
  */
 public class InMemoryOrderRepository implements OrderRepository {
 
@@ -58,12 +62,31 @@ public class InMemoryOrderRepository implements OrderRepository {
 
     @Override
     public PageResult<Order> findByUserEmail(String userEmail, PageQuery page) {
-        return page(orders.values().stream().filter(o -> userEmail.equals(o.userEmail())), page);
+        return page(orders.values().stream().filter(o -> userEmail.equals(o.userEmail())),
+                order(OrderSort.NEWEST_FIRST), page);
     }
 
     @Override
-    public PageResult<Order> findAll(PageQuery page) {
-        return page(orders.values().stream(), page);
+    public PageResult<Order> findAll(OrderFilter filter, OrderSort sort, PageQuery page) {
+        return page(orders.values().stream()
+                .filter(o -> filter.status() == null || filter.status() == o.status())
+                .filter(o -> filter.from() == null || !placedAt(o).isBefore(filter.from()))
+                .filter(o -> filter.to() == null || placedAt(o).isBefore(filter.to())), order(sort), page);
+    }
+
+    private static Instant placedAt(Order order) {
+        return order.createdAt().toInstant(ZoneOffset.UTC);
+    }
+
+    private static Comparator<Order> order(OrderSort sort) {
+        Comparator<Order> oldestFirst = Comparator.comparing(Order::createdAt);
+        Comparator<Order> lowestFirst = Comparator.comparing(Order::totalAmount);
+        return switch (sort) {
+            case NEWEST_FIRST -> oldestFirst.reversed();
+            case OLDEST_FIRST -> oldestFirst;
+            case HIGHEST_TOTAL -> lowestFirst.reversed();
+            case LOWEST_TOTAL -> lowestFirst;
+        };
     }
 
     /** Every order as stored by each save call, in call order. */
@@ -72,8 +95,8 @@ public class InMemoryOrderRepository implements OrderRepository {
     }
 
     // Same arithmetic as Spring Data's PageImpl
-    private static PageResult<Order> page(Stream<Order> matching, PageQuery page) {
-        List<Order> sorted = matching.sorted(Comparator.comparing(Order::createdAt).reversed()).toList();
+    private static PageResult<Order> page(Stream<Order> matching, Comparator<Order> order, PageQuery page) {
+        List<Order> sorted = matching.sorted(order).toList();
         int from = Math.min(page.page() * page.size(), sorted.size());
         int to = Math.min(from + page.size(), sorted.size());
         int totalPages = (int) Math.ceil((double) sorted.size() / page.size());

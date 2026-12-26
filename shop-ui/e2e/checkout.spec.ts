@@ -8,10 +8,10 @@ const card = (page: Page) => page.getByTestId('fake-card');
 const buyNow = (page: Page) => page.getByRole('button', { name: 'Buy now' });
 const payNow = (page: Page) => page.getByRole('button', { name: 'Pay now' });
 const cancel = (page: Page) => dialog(page).getByRole('button', { name: 'Cancel' });
-const toast = (page: Page) => page.locator('app-dashboard p-toast');
+const toast = (page: Page) => page.locator('p-toast');
 
 async function setQuantity(page: Page, quantity: string): Promise<void> {
-  const field = page.locator('#order-quantity');
+  const field = page.getByRole('article', { name: 'iPad Pro' }).getByLabel('Quantity');
   await field.click();
   await field.press('ControlOrMeta+a');
   await field.pressSequentially(quantity);
@@ -149,7 +149,7 @@ test('after a paid order the form starts clean, and the next purchase gets a new
   await payNow(page).click();
   await expect(dialog(page)).toHaveCount(0);
 
-  await expect(page.locator('#order-quantity')).toHaveValue('1');
+  await expect(page.getByRole('article', { name: 'iPad Pro' }).getByLabel('Quantity')).toHaveValue('1');
   await expect(page.getByText('Estimated total:').locator('strong')).toHaveText('799.99 €');
   await setQuantity(page, '3');
   await openPaymentForm(page);
@@ -199,4 +199,33 @@ test('cart checkout: one intent for the cart, and the order is created from the 
   expect(api.orderRequests).toEqual([
     { items: [{ productName: 'iPad Pro', quantity: 2, price: 799.99 }], paymentIntentId: 'pi_e2e_1' }
   ]);
+});
+
+test('a session that ends takes the payment dialog with it, and the next customer gets an intent of their own', async ({ page }) => {
+  const token = (exp: number) => `h.${Buffer.from(JSON.stringify({ sub: 'x', role: 'USER', exp })).toString('base64url')}.s`;
+  await fakeStripe(page);
+  const api = await stubShopApi(page, { products: [IPAD] });
+  const answer = (path: string, status: number, body: object) =>
+    page.route(path, route => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }));
+  await answer('**/auth/refresh', 400, { message: 'Refresh token revoked' });
+  await answer('**/auth/login', 200, { requiresOtp: true, email: 'other@example.com', message: '' });
+  await answer('**/auth/verify-otp', 200, { token: token(4102444800), refreshToken: 'r2' });
+  await page.addInitScript(value => localStorage.setItem('token', value), token(Math.floor(Date.now() / 1000) + 4));
+  await page.goto('/dashboard');
+  await openPaymentForm(page);
+
+  // signed in elsewhere: this session's refresh token is refused when its access token expires
+  await expect(page).toHaveURL('/login', { timeout: 10_000 });
+  await expect(dialog(page)).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__fakeStripe.confirms)).toEqual([]);
+
+  await page.getByLabel('Email').fill('other@example.com');
+  await page.getByLabel('Password').fill('password');
+  await page.getByRole('main').getByRole('button', { name: 'Sign in' }).click();
+  await page.locator('.p-inputotp input').first().click();
+  await page.keyboard.type('123456');
+  await page.getByRole('button', { name: 'Verify' }).click();
+  await openPaymentForm(page);
+  expect(api.createIntentRequests).toHaveLength(2);
+  await expect(card(page)).toHaveAttribute('data-client-secret', 'pi_e2e_2_secret_e2e');
 });

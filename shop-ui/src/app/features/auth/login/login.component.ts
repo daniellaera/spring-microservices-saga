@@ -3,10 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { DividerModule } from 'primeng/divider';
 import { PasswordModule } from 'primeng/password';
 import { InputOtpModule } from 'primeng/inputotp';
@@ -19,10 +17,10 @@ import { environment } from '../../../../environments/environment';
   standalone: true,
   imports: [
     CommonModule, FormsModule, RouterModule,
-    CardModule, ButtonModule, InputTextModule,
-    ToastModule, DividerModule, PasswordModule, InputOtpModule
+    ButtonModule, InputTextModule,
+    DividerModule, PasswordModule, InputOtpModule
   ],
-  providers: [MessageService],
+  styleUrl: '../auth.scss',
   templateUrl: './login.component.html'
 })
 export class LoginComponent {

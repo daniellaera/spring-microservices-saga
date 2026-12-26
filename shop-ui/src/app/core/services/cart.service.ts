@@ -24,6 +24,13 @@ export class CartService {
   itemCount = signal(0);
   cartVisible = signal(false);
 
+  /** the session has ended: the next one may be somebody else's */
+  reset(): void {
+    this.cart.set(null);
+    this.itemCount.set(0);
+    this.cartVisible.set(false);
+  }
+
   toggleCart(): void {
     this.cartVisible.update(v => !v);
   }

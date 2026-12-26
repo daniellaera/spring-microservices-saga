@@ -3,9 +3,12 @@ package com.daniellaera.orderservice.application;
 import com.daniellaera.orderservice.application.fakes.InMemoryOrderRepository;
 import com.daniellaera.orderservice.application.fakes.RecordingAuditTrail;
 import com.daniellaera.orderservice.application.fakes.RecordingOrderEventPublisher;
+import com.daniellaera.orderservice.application.fakes.RecordingOrderStatusNotifier;
 import com.daniellaera.orderservice.domain.model.EmptyOrderException;
 import com.daniellaera.orderservice.domain.model.Order;
+import com.daniellaera.orderservice.domain.model.OrderFilter;
 import com.daniellaera.orderservice.domain.model.OrderItem;
+import com.daniellaera.orderservice.domain.model.OrderSort;
 import com.daniellaera.orderservice.domain.model.OrderStatus;
 import com.daniellaera.orderservice.domain.model.PageQuery;
 import com.daniellaera.orderservice.domain.port.in.PlaceOrderCommand;
@@ -24,7 +27,9 @@ class PlaceOrderServiceTest {
     private final InMemoryOrderRepository repository = new InMemoryOrderRepository();
     private final RecordingOrderEventPublisher eventPublisher = new RecordingOrderEventPublisher();
     private final RecordingAuditTrail auditTrail = new RecordingAuditTrail();
-    private final PlaceOrderService service = new PlaceOrderService(repository, eventPublisher, auditTrail);
+    private final RecordingOrderStatusNotifier statusNotifier = new RecordingOrderStatusNotifier();
+    private final PlaceOrderService service = new PlaceOrderService(repository, eventPublisher, auditTrail,
+            statusNotifier);
 
     @Test
     void placeOrder_savesPendingOrderAndPublishesToOutboxAndAudit() {
@@ -35,6 +40,8 @@ class PlaceOrderServiceTest {
         assertThat(repository.saved()).hasSize(1);
         assertThat(eventPublisher.placed()).hasSize(1);
         assertThat(auditTrail.placed()).hasSize(1);
+        assertThat(statusNotifier.placed()).extracting(Order::id).containsExactly(placed.id());
+        assertThat(statusNotifier.notified()).isEmpty();
     }
 
     @Test
@@ -89,7 +96,7 @@ class PlaceOrderServiceTest {
                 .hasMessageContaining("at least one item");
 
         assertThat(repository.saved()).isEmpty();
-        assertThat(repository.findAll(new PageQuery(0, 10)).totalElements()).isZero();
+        assertThat(repository.findAll(OrderFilter.none(), OrderSort.NEWEST_FIRST, new PageQuery(0, 10)).totalElements()).isZero();
         assertThat(eventPublisher.placed()).isEmpty();
         assertThat(auditTrail.placed()).isEmpty();
     }

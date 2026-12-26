@@ -1,10 +1,9 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
@@ -32,9 +31,10 @@ const SEARCH_DEBOUNCE_MS = 300;
   selector: 'app-audit',
   standalone: true,
   imports: [
-    CommonModule, DatePipe, FormsModule, RouterLink, TableModule, TagModule, CardModule,
+    CommonModule, DatePipe, FormsModule, RouterLink, TableModule, TagModule,
     ButtonModule, InputTextModule, SelectModule
   ],
+  styleUrl: './audit.component.scss',
   templateUrl: './audit.component.html'
 })
 export class AuditComponent implements OnInit, OnDestroy {
@@ -56,6 +56,12 @@ export class AuditComponent implements OnInit, OnDestroy {
   search = '';
   eventType: string | null = null;
   serviceName: string | null = null;
+
+  constructor() {
+    // the dashboard links to the events of a saga step
+    const eventType = inject(ActivatedRoute).snapshot.queryParamMap.get('eventType');
+    this.eventType = EVENT_TYPES.find(type => type === eventType) ?? null;
+  }
 
   ngOnInit(): void {
     // The latest query wins: an answer to an older one is dropped. A failed request is caught inside the switchMap,

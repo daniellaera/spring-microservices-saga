@@ -4,7 +4,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { providePrimeNG } from 'primeng/config';
 import { ConfirmationService } from 'primeng/api';
-import Aura from '@primeuix/themes/aura';
+import { ShopPreset } from './theme';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 
@@ -15,8 +15,8 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([authInterceptor])),
     provideAnimationsAsync(),
     providePrimeNG({
-      theme: { preset: Aura, options: { darkModeSelector: '.my-app-dark' } },
-      ripple: true
+      theme: { preset: ShopPreset, options: { darkModeSelector: '.my-app-dark' } },
+      ripple: false
     }),
     ConfirmationService
   ]

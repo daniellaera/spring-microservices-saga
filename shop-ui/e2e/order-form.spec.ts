@@ -4,10 +4,12 @@ import { fakeStripe, loginAsUser, stubShopApi } from './support/shop';
 const IPAD = { id: 3, name: 'iPad Pro', quantity: 7, price: 799.99 };
 const MACBOOK = { id: 2, name: 'MacBook Pro', quantity: 11, price: 1299.99 };
 
-const quantityField = (page: Page) => page.locator('#order-quantity');
-const total = (page: Page) => page.getByText('Estimated total:').locator('strong');
-const buyNow = (page: Page) => page.getByRole('button', { name: 'Buy now' });
-const addToCart = (page: Page) => page.getByRole('button', { name: 'Add to cart' });
+// each product is a card with its own quantity, total and buttons; the tests buy the iPad
+const product = (page: Page, name = 'iPad Pro') => page.getByRole('article', { name });
+const quantityField = (page: Page) => product(page).getByLabel('Quantity');
+const total = (page: Page) => product(page).getByText('Estimated total:').locator('strong');
+const buyNow = (page: Page, name?: string) => product(page, name).getByRole('button', { name: 'Buy now' });
+const addToCart = (page: Page, name?: string) => product(page, name).getByRole('button', { name: 'Add to cart' });
 
 async function typeQuantity(page: Page, quantity: string): Promise<void> {
   await quantityField(page).click();
@@ -24,7 +26,7 @@ test('typed 8 with 7 in stock: Buy now is blocked with "Only 7 left"; with 7, th
   async ({ page }) => {
     const api = await stubShopApi(page, { products: [IPAD, MACBOOK] });
     await page.goto('/dashboard');
-    await expect(page.locator('p-select')).toContainText('iPad Pro');
+    await expect(product(page)).toContainText('7 left');
 
     await typeQuantity(page, '8');
 
@@ -34,7 +36,7 @@ test('typed 8 with 7 in stock: Buy now is blocked with "Only 7 left"; with 7, th
     await expect(total(page)).toHaveText('6399.92 €');
 
     // leaving the field doesn't silently change the quantity
-    await page.getByText('Place an order').click();
+    await page.getByRole('heading', { name: 'Products' }).click();
     await expect(quantityField(page)).toHaveValue('8');
     await expect(buyNow(page)).toBeDisabled();
 
@@ -53,22 +55,25 @@ test('typed 8 with 7 in stock: Buy now is blocked with "Only 7 left"; with 7, th
     expect(api.createIntentRequests[0].amount).toBe(559993);
   });
 
-test('pre-selects the first product in stock, and out-of-stock products are not offered', async ({ page }) => {
+test('an out-of-stock product is shown last and cannot be ordered; the others can', async ({ page }) => {
   await stubShopApi(page, { products: [{ ...MACBOOK, quantity: 0 }, IPAD] });
   await page.goto('/dashboard');
 
-  await expect(page.locator('p-select')).toContainText('iPad Pro');
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await expect(page.getByRole('article').first()).toContainText('iPad Pro');
   await expect(buyNow(page)).toBeEnabled();
 
-  await page.locator('p-select').click();
-  await expect(page.getByRole('option')).toHaveText([/iPad Pro/]);
+  await expect(product(page, 'MacBook Pro')).toContainText('Out of stock');
+  await expect(product(page, 'MacBook Pro').getByLabel('Quantity')).toHaveCount(0);
+  await expect(buyNow(page, 'MacBook Pro')).toBeDisabled();
+  await expect(addToCart(page, 'MacBook Pro')).toBeDisabled();
 });
 
-test('with nothing in stock, nothing is selected and Buy now is disabled', async ({ page }) => {
+test('with nothing in stock, Buy now and Add to cart are disabled', async ({ page }) => {
   await stubShopApi(page, { products: [{ ...IPAD, quantity: 0 }] });
   await page.goto('/dashboard');
 
-  await expect(page.locator('p-select')).toContainText('Select a product');
+  await expect(product(page)).toContainText('Out of stock');
   await expect(buyNow(page)).toBeDisabled();
   await expect(addToCart(page)).toBeDisabled();
 });

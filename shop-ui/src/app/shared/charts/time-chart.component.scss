@@ -1,0 +1,60 @@
+:host { display: block; min-width: 0; }
+
+.plot { position: relative; }
+
+svg {
+  display: block;
+  overflow: visible;
+}
+
+text { fill: var(--shop-muted); font-size: 11.5px; }
+.grid { stroke: var(--shop-line); shape-rendering: crispEdges; }
+.cross { stroke: var(--shop-muted); shape-rendering: crispEdges; }
+.band { fill: var(--shop-line); opacity: 0.6; }
+.area { opacity: 0.12; }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dot { stroke: var(--chart-surface, var(--shop-panel)); stroke-width: 2; }
+
+.pointer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  touch-action: pan-y;
+}
+
+.tooltip {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--shop-line-strong);
+  border-radius: var(--shop-radius);
+  background: var(--shop-panel);
+  font-size: 0.929rem;
+  pointer-events: none;
+
+  span { color: var(--shop-muted); }
+  i { display: inline-block; width: 10px; height: 3px; margin-right: 0.4rem; vertical-align: middle; }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.25rem;
+  padding: 0;
+  color: var(--shop-muted);
+  font-size: 0.929rem;
+  list-style: none;
+
+  i { display: inline-block; width: 10px; height: 10px; margin-right: 0.4rem; border-radius: 2px; }
+}
+
+details { margin-top: 0.25rem; font-size: 0.929rem; }
+summary { width: fit-content; color: var(--shop-muted); cursor: pointer; }
+summary:hover { color: var(--shop-text); }
+.scroll { max-height: 260px; margin-top: 0.5rem; overflow: auto; }
+table { border-collapse: collapse; }
+th, td { padding: 0.25rem 1.25rem 0.25rem 0; border-bottom: 1px solid var(--shop-line); font-weight: 400; text-align: left; white-space: nowrap; }
+td, thead th + th { text-align: right; }
+thead th { color: var(--shop-muted); }

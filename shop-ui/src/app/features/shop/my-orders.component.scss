@@ -1,0 +1,35 @@
+ul { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--shop-line); }
+.reloading { opacity: 0.6; }
+
+button[data-testid] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 15rem 8rem 8rem 1rem;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  width: 100%;
+  min-height: 46px;
+  padding: 0.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--shop-line);
+  background: none;
+  color: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+button[data-testid]:hover { background: var(--shop-panel); }
+.products { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.when, .pi-chevron-right { color: var(--shop-muted); }
+.total { font-weight: 600; text-align: right; }
+
+nav { display: flex; align-items: center; justify-content: flex-end; gap: 0.25rem; padding-top: 0.5rem; color: var(--shop-muted); }
+nav span { margin-right: 0.75rem; }
+
+@media (max-width: 767px) {
+  button[data-testid] { grid-template: 'products total' auto 'when status' auto / minmax(0, 1fr) auto; padding: 0.7rem 0; }
+  .products { grid-area: products; }
+  .when { grid-area: when; }
+  .total { grid-area: total; }
+  app-order-status { grid-area: status; justify-self: end; }
+  .pi-chevron-right { display: none; }
+}

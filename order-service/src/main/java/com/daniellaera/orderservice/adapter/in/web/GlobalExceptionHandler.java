@@ -2,15 +2,18 @@ package com.daniellaera.orderservice.adapter.in.web;
 
 import com.daniellaera.orderservice.adapter.in.web.dto.ErrorResponse;
 import com.daniellaera.orderservice.domain.model.EmptyOrderException;
+import com.daniellaera.orderservice.domain.model.InvalidPeriodException;
 import com.daniellaera.orderservice.domain.model.OrderAccessDeniedException;
 import com.daniellaera.orderservice.domain.model.OrderNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
@@ -54,6 +57,26 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleEmptyOrder(EmptyOrderException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(400, ex.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidPeriodException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidPeriod(InvalidPeriodException ex) {
+        return badRequest(ex.getMessage());
+    }
+
+    // An unknown status, an unreadable date, an order id that is not a number: the caller's mistake, not a 500
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableParameter(MethodArgumentTypeMismatchException ex) {
+        return badRequest("Invalid value for '" + ex.getName() + "'");
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErrorResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return badRequest("Missing parameter '" + ex.getParameterName() + "'");
+    }
+
+    private static ResponseEntity<ErrorResponse> badRequest(String message) {
+        return ResponseEntity.badRequest().body(new ErrorResponse(400, message));
     }
 
     @ExceptionHandler(ResponseStatusException.class)

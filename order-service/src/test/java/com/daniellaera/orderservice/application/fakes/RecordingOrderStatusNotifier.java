@@ -8,11 +8,21 @@ import java.util.List;
 
 public class RecordingOrderStatusNotifier implements OrderStatusNotifier {
 
+    private final List<Order> placed = new ArrayList<>();
     private final List<Order> notified = new ArrayList<>();
+
+    @Override
+    public void orderPlaced(Order order) {
+        placed.add(order);
+    }
 
     @Override
     public void statusChanged(Order order) {
         notified.add(order);
+    }
+
+    public List<Order> placed() {
+        return List.copyOf(placed);
     }
 
     public List<Order> notified() {

@@ -1,0 +1,37 @@
+<app-side-panel [open]="orderId() !== null" [heading]="heading()" (closed)="closed.emit()">
+  @if (shown(); as details) {
+    <div class="head">
+      <app-order-status [status]="details.status" />
+      <strong class="num">{{ details.totalAmount | money }}</strong>
+    </div>
+    <dl>
+      <dt>Placed</dt><dd>{{ placedAt(details) | dateTime: 'long' }}</dd>
+      @if (admin()) {
+        <dt>Customer</dt><dd>{{ details.userEmail || 'Unknown' }}</dd>
+        <dt>Payment</dt><dd class="code">{{ details.paymentIntentId || 'None recorded' }}</dd>
+      }
+    </dl>
+    <h3>Items</h3>
+    <ul class="items">
+      @for (item of lines(); track $index) {
+        <li>
+          <span>{{ item.quantity }} × {{ item.productName }}</span>
+          <span class="num">{{ item.totalAmount | money }}</span>
+        </li>
+      }
+    </ul>
+    @if (admin()) {
+      <h3>Saga</h3>
+      @if (events.data(); as list) {
+        @if (list.length) { <app-saga-timeline [events]="list" /> } @else { <p class="quiet">No audit events for this order.</p> }
+        <a [routerLink]="['/audit/orders', details.id]">Open the timeline on its own page</a>
+      } @else if (events.failed()) {
+        <p class="field-error" role="alert">Could not load the saga's events.
+          <p-button label="Retry" size="small" [text]="true" (onClick)="events.reload()" /></p>
+      } @else { <p class="quiet" role="status">Loading the events…</p> }
+    }
+  } @else if (order.failed()) {
+    <p class="field-error" role="alert">Could not load order {{ orderId() }}.
+      <p-button label="Retry" size="small" [text]="true" (onClick)="order.reload()" /></p>
+  } @else { <p class="quiet" role="status">Loading the order…</p> }
+</app-side-panel>

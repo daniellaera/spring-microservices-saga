@@ -1,0 +1,68 @@
+@if (series().length > 1) {
+  <ul class="legend">
+    @for (item of series(); track item.name) {
+      <li><i [style.background]="item.color"></i>{{ item.name }}</li>
+    }
+  </ul>
+}
+<div class="plot" [style.height.px]="height()">
+  @if (width()) {
+    <svg [attr.width]="width()" [attr.height]="height()" aria-hidden="true">
+      @for (tick of ticks(); track tick.label) {
+        <line class="grid" [attr.x1]="left()" [attr.x2]="width()" [attr.y1]="tick.y" [attr.y2]="tick.y" />
+        <text class="num" [attr.x]="left() - 8" [attr.y]="tick.y" dy="0.35em" text-anchor="end">{{ tick.label }}</text>
+      }
+      <g [attr.transform]="'translate(' + left() + ' 0)'">
+        @for (label of labels(); track $index) {
+          <text class="num" [attr.x]="label.x" [attr.y]="height() - 6" text-anchor="middle">{{ label.text }}</text>
+        }
+        @if (details(); as now) {
+          @if (kind() === 'area') {
+            <line class="cross" [attr.x1]="now.x" [attr.x2]="now.x" [attr.y1]="top" [attr.y2]="top + plotHeight()" />
+          } @else {
+            <rect class="band" [attr.x]="now.x - bands().step / 2" [attr.width]="bands().step" [attr.y]="top" [attr.height]="plotHeight()" />
+          }
+        }
+        @if (kind() === 'area') {
+          <path class="area" [attr.d]="line().area" [style.fill]="series()[0].color" />
+          <path class="line" [attr.d]="line().path" [style.stroke]="series()[0].color" />
+          @if (line().points[active() ?? line().points.length - 1]; as dot) {
+            <circle class="dot" [attr.cx]="dot[0]" [attr.cy]="dot[1]" r="4.5" [style.fill]="series()[0].color" />
+          }
+        } @else {
+          @for (bar of bars(); track $index) { <path [attr.d]="bar.path" [style.fill]="bar.color" /> }
+        }
+      </g>
+    </svg>
+    <!-- a slider: the arrow keys go through the buckets, and each one is read out -->
+    <div class="pointer" role="slider" tabindex="0" [attr.aria-label]="caption()" aria-valuemin="1"
+         [attr.aria-valuemax]="buckets().length || 1" [attr.aria-valuenow]="(active() ?? buckets().length - 1) + 1"
+         [attr.aria-valuetext]="spoken()" [style.left.px]="left()" [style.width.px]="plotWidth()"
+         (pointermove)="point($event)" (pointerdown)="point($event)" (pointerleave)="$event.pointerType === 'mouse' && active.set(null)"
+         (blur)="active.set(null)" (keydown)="key($event)"></div>
+    @if (details(); as now) {
+      <div class="tooltip" aria-hidden="true" [style.left.px]="now.left" [style.width.px]="tooltipWidth">
+        <span>{{ now.title }}</span>
+        @for (row of now.rows; track row.name) {
+          <div><i [style.background]="row.color"></i><b class="num">{{ row.value }}</b> {{ row.name }}</div>
+        }
+      </div>
+    }
+  }
+</div>
+<details>
+  <summary>{{ caption() }}: table</summary>
+  <div class="scroll" tabindex="0" role="region" [attr.aria-label]="caption()">
+    <table>
+      <thead><tr><th scope="col">Time</th>@for (s of series(); track s.name) { <th scope="col">{{ s.name }}</th> }</tr></thead>
+      <tbody>
+        @for (bucket of buckets(); track $index; let row = $index) {
+          <tr>
+            <th scope="row">{{ bucket.long }}</th>
+            @for (s of series(); track s.name) { <td class="num">{{ format()(s.values[row] || 0) }}</td> }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</details>

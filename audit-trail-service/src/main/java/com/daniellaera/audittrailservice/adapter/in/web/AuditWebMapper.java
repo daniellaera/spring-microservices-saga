@@ -1,8 +1,11 @@
 package com.daniellaera.audittrailservice.adapter.in.web;
 
 import com.daniellaera.audittrailservice.adapter.in.web.dto.AuditEventDTO;
+import com.daniellaera.audittrailservice.adapter.in.web.dto.SagaStatsDTO;
 import com.daniellaera.audittrailservice.domain.model.AuditEvent;
 import com.daniellaera.audittrailservice.domain.model.PageResult;
+import com.daniellaera.audittrailservice.domain.model.SagaFlow;
+import com.daniellaera.audittrailservice.domain.model.SagaStats;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -42,5 +45,19 @@ final class AuditWebMapper {
                 e.correlationId(),
                 e.createdAt() != null ? e.createdAt().toInstant(ZoneOffset.UTC) : null
         );
+    }
+
+    static SagaStatsDTO toDto(SagaStats stats) {
+        SagaFlow flow = stats.flow();
+        return new SagaStatsDTO(stats.period().from(), stats.period().to(),
+                new SagaStatsDTO.Steps(flow.placed(), flow.stockReserved(), flow.paid(), flow.confirmed()),
+                new SagaStatsDTO.Branches(flow.stockRejected(), flow.paymentFailed(), flow.stockReleased(),
+                        flow.refunded(), flow.cancelled()),
+                flow.inProgress(),
+                new SagaStatsDTO.Duration(flow.finished(), flow.medianSeconds(), flow.p95Seconds()),
+                new SagaStatsDTO.StockData(flow.withoutStockData(), flow.completeFrom()),
+                new SagaStatsDTO.Incidents(stats.incidents().count(), stats.incidents().latest().stream()
+                        .map(i -> new SagaStatsDTO.Incident(i.eventId(), i.eventType().name(), i.orderId(), i.recordedAt()))
+                        .toList()));
     }
 }

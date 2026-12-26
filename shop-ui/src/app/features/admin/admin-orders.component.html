@@ -1,0 +1,96 @@
+<app-panel heading="Orders" what="the orders" [block]="orders" style="--panel-height: 32rem">
+  <div aside class="aside">
+    <span>{{ dates() }}</span>
+    <p-button label="Export CSV" icon="pi pi-download" size="small" severity="secondary" [outlined]="true"
+              [loading]="exporting()" (onClick)="export()" />
+  </div>
+
+  <div class="filters" role="search" aria-label="Orders">
+    <input pInputText type="search" class="search" placeholder="Order id, customer or product"
+           aria-label="Search by order id, customer or product" maxlength="100"
+           #searchBox (input)="searchInput$.next($any($event.target).value)" />
+    <app-choice label="Status" [options]="statuses" [value]="view().status ?? ''"
+                (changed)="changed.emit({ status: $any($event || null), page: 0 })" />
+    <span class="dates">
+      <label>From <input pInputText type="date" [value]="view().from ?? ''" [max]="view().to ?? ''"
+                         (change)="changed.emit({ from: $any($event.target).value || null, allDates: false, page: 0 })" /></label>
+      <label>to <input pInputText type="date" [value]="view().to ?? ''" [min]="view().from ?? ''"
+                       (change)="changed.emit({ to: $any($event.target).value || null, allDates: false, page: 0 })" /></label>
+    </span>
+    @if (filtered()) {
+      <p-button label="Clear filters" size="small" [text]="true" (onClick)="clearFilters()" />
+    }
+  </div>
+
+  <div class="notice" role="status">
+    @if (waiting().size; as size) {
+      <button type="button" (click)="showWaiting()">
+        <i class="pi pi-arrow-up" aria-hidden="true"></i> {{ size }} new order{{ size === 1 ? '' : 's' }}
+      </button>
+    }
+  </div>
+
+  @if (orders.data(); as list) {
+  @if (list.content.length) {
+    <table [class.reloading]="orders.loading()">
+      <caption class="visually-hidden">Orders, {{ dates() }}, {{ range() }}</caption>
+      <thead>
+        <tr>
+          <th scope="col">Order</th>
+          <th scope="col" [attr.aria-sort]="sorted('createdAt')">
+            <button type="button" (click)="sortBy('createdAt')">Placed
+              <i class="pi" [class.pi-sort-down-fill]="sorted('createdAt') === 'descending'"
+                 [class.pi-sort-up-fill]="sorted('createdAt') === 'ascending'" [class.pi-sort-alt]="!sorted('createdAt')"></i></button>
+          </th>
+          <th scope="col">Customer</th>
+          <th scope="col">Products</th>
+          <th scope="col" class="right" [attr.aria-sort]="sorted('total')">
+            <button type="button" (click)="sortBy('total')">Total
+              <i class="pi" [class.pi-sort-down-fill]="sorted('total') === 'descending'"
+                 [class.pi-sort-up-fill]="sorted('total') === 'ascending'" [class.pi-sort-alt]="!sorted('total')"></i></button>
+          </th>
+          <th scope="col">Status</th>
+          <th scope="col"><span class="visually-hidden">Details</span></th>
+        </tr>
+      </thead>
+      <tbody #rows>
+        @for (order of list.content; track order.id) {
+          <tr data-testid="order-row" [class.fresh]="fresh().has(order.id)" [class.open]="view().order === order.id"
+              (click)="open($event, order)">
+            <td class="id num">
+              <a [routerLink]="['/audit/orders', order.id]" [attr.aria-label]="'Saga timeline of order ' + order.id">{{ order.id }}</a>
+            </td>
+            <td class="date num">{{ placedAt(order) | dateTime }}</td>
+            <td class="customer" [title]="order.userEmail || ''">{{ order.userEmail || 'Unknown' }}</td>
+            <td class="products" [title]="products(order)">{{ products(order) }}</td>
+            <td class="total num">{{ order.totalAmount | money }}</td>
+            <td class="status"><app-order-status [status]="order.status" /></td>
+            <td class="more">
+              <p-button icon="pi pi-chevron-right" size="small" [text]="true" severity="secondary"
+                        [ariaLabel]="'Details of order ' + order.id" (onClick)="changed.emit({ order: order.id })" />
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+    <nav class="pages" aria-label="Pages of orders">
+      <span class="num" data-testid="range">{{ range() }}</span>
+      <p-button icon="pi pi-chevron-left" [text]="true" severity="secondary" ariaLabel="Previous page"
+                [disabled]="!list.hasPrevious" (onClick)="changed.emit({ page: view().page - 1 })" />
+      <p-button icon="pi pi-chevron-right" [text]="true" severity="secondary" ariaLabel="Next page"
+                [disabled]="!list.hasNext" (onClick)="changed.emit({ page: view().page + 1 })" />
+    </nav>
+  } @else {
+    <p class="none">
+      @if (list.totalElements) {
+        There is no page {{ view().page + 1 }}. <p-button label="First page" [text]="true" (onClick)="changed.emit({ page: 0 })" />
+      } @else {
+        No {{ filtered() ? 'matching ' : '' }}orders, {{ dates() }}.
+        @if (!view().allDates && filtered()) {
+          <p-button label="Search all dates" [text]="true" (onClick)="changed.emit({ allDates: true, from: null, to: null, page: 0 })" />
+        }
+      }
+    </p>
+  }
+  }
+</app-panel>

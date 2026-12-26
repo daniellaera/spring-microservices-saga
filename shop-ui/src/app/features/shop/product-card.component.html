@@ -1,0 +1,34 @@
+<article [attr.aria-labelledby]="'product-' + product().id" [class.sold-out]="soldOut()">
+  <h3 [id]="'product-' + product().id" [class.long]="product().name.length > 24">{{ name().first }} <span>{{ name().last }}</span></h3>
+  <p class="facts">
+    <span class="price num">{{ product().price | money }}</span>
+    <span class="stock" [class.low]="low() && !soldOut()">
+      {{ soldOut() ? 'Out of stock' : low() ? product().quantity + ' left' : 'In stock' }}
+    </span>
+  </p>
+
+  @if (!soldOut()) {
+    <div class="amount">
+      <label [attr.for]="'quantity-' + product().id">Quantity</label>
+      <!-- no [max]: PrimeNG clamps to it only on blur, silently changing the amount being paid -->
+      <p-inputNumber [ngModel]="quantity()" (ngModelChange)="quantity.set(+$event)" [min]="1" [showButtons]="true"
+                     buttonLayout="horizontal" incrementButtonIcon="pi pi-plus" decrementButtonIcon="pi pi-minus"
+                     incrementButtonClass="p-button-text p-button-secondary" decrementButtonClass="p-button-text p-button-secondary"
+                     [inputId]="'quantity-' + product().id" [invalid]="exceedsStock()" />
+      <span class="total">Estimated total: <strong class="num">{{ total() | money }}</strong></span>
+    </div>
+    @if (exceedsStock()) {
+      <small class="field-error" role="alert" data-testid="stock-limit">Only {{ product().quantity }} left</small>
+    }
+  }
+
+  <div class="actions">
+    <p-button label="Add to cart" [ariaLabel]="'Add to cart: ' + product().name" severity="secondary" [outlined]="true"
+              [disabled]="!canOrder()" (onClick)="add.emit()" />
+    <p-button label="Buy now" [ariaLabel]="'Buy now: ' + product().name" [loading]="starting()"
+              [disabled]="!canOrder() || busy()" (onClick)="buy.emit()" />
+  </div>
+  @if (error(); as message) {
+    <small class="field-error" role="alert" data-testid="checkout-error">{{ message }}</small>
+  }
+</article>
