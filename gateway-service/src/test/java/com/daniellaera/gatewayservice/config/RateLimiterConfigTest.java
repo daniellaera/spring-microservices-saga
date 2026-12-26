@@ -4,7 +4,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
@@ -25,18 +24,23 @@ public class RateLimiterConfigTest {
     }
 
     @Test
-    public void keyResolver_shouldReturnUserKey_whenAuthHeaderIsPresent() {
-        String token = "Bearer my-secret-token-123456";
-        String expectedKey = token.substring(7, 20);
-        
+    public void keyResolver_shouldReturnTheUser_whateverTheToken() {
+        assertKey("alice@test.com", "Bearer eyJhbGciOiJIUzI1NiJ9.one.x", "user:alice@test.com");
+        // the same start of the token, as every token of one algorithm has, and another user
+        assertKey("bob@test.com", "Bearer eyJhbGciOiJIUzI1NiJ9.two.y", "user:bob@test.com");
+        // the same user after a refresh
+        assertKey("alice@test.com", "Bearer eyJhbGciOiJIUzI1NiJ9.three.z", "user:alice@test.com");
+    }
+
+    private void assertKey(String user, String authorization, String expectedKey) {
         MockServerHttpRequest request = MockServerHttpRequest.get("/")
-                .header(HttpHeaders.AUTHORIZATION, token)
+                .header(HttpHeaders.AUTHORIZATION, authorization)
                 .build();
-        ServerWebExchange exchange = MockServerWebExchange.from(request);
+        ServerWebExchange exchange = MockServerWebExchange.from(request).mutate()
+                .principal(Mono.just(() -> user))
+                .build();
 
-        Mono<String> keyMono = keyResolver.resolve(exchange);
-
-        StepVerifier.create(keyMono)
+        StepVerifier.create(keyResolver.resolve(exchange))
                 .expectNext(expectedKey)
                 .verifyComplete();
     }

@@ -2,6 +2,7 @@ package com.daniellaera.gatewayservice.utils;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -21,24 +22,10 @@ public class JwtWebFilter implements WebFilter {
 
     private final JwtUtil jwtUtil;
 
-    private static final List<String> ADMIN_PREFIX_PATHS = List.of(
-            "POST /products",
-            "DELETE /products",
-            "PUT /products",
-            "PATCH /products",
-            "POST /simulate",
-            "DELETE /simulate",
-            "GET /audit"
-    );
-
-    private static final List<String> ADMIN_EXACT_PATHS = List.of(
-            "GET /orders"
-    );
-
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         String path = exchange.getRequest().getPath().value();
-        String method = exchange.getRequest().getMethod().name();
+        HttpMethod method = exchange.getRequest().getMethod();
 
         if (path.equals("/auth/login") || path.equals("/auth/register")
                 || path.equals("/auth/refresh") || path.equals("/auth/logout")
@@ -55,12 +42,7 @@ public class JwtWebFilter implements WebFilter {
                 String email = jwtUtil.extractEmail(token);
                 String role = jwtUtil.extractRole(token);
 
-                String methodPath = method + " " + path;
-                boolean isAdminOnly =
-                        ADMIN_PREFIX_PATHS.stream().anyMatch(methodPath::startsWith) ||
-                        ADMIN_EXACT_PATHS.stream().anyMatch(methodPath::equals);
-
-                if (isAdminOnly && !"ADMIN".equals(role)) {
+                if (AdminPaths.match(method, exchange.getRequest().getPath()) && !"ADMIN".equals(role)) {
                     exchange.getResponse().setStatusCode(HttpStatus.FORBIDDEN);
                     return exchange.getResponse().setComplete();
                 }

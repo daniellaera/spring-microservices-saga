@@ -14,7 +14,8 @@ spring:
             - id: order-stream
               uri: ${ORDER_SERVICE_URI:http://localhost:8081}
               predicates:
-                - Path=/orders/stream
+                # a customer's own orders; /orders/stream/all, every order, is for admins (AdminPaths)
+                - Path=/orders/stream,/orders/stream/all
               metadata:
                 response-timeout: -1
                 connect-timeout: 5000
