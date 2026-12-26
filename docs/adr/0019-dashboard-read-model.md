@@ -56,7 +56,7 @@ is complete. An old order without an amount counts as 0 and is reported.
 
 - The two sources can differ by the orders of the last second, or by a lost audit event (ADR 11). The page names its blocks
   after their source, sales and saga, and does not reconcile them.
-- With 200,000 orders and 990,000 events every query stays under 165 ms in the database: V8 adds three indexes to
+- With 200,000 orders and 990,000 events every query stays under 200 ms in the database: V8 adds three indexes to
   `orders`, `audit_events` needs none. They read the whole period on each request, so the cost grows with it. Beyond some
   millions of orders the answer is a table of daily totals **in the owning service**, behind the same endpoint.
 - Live events never change a figure in the browser. They make it ask again ([ADR 20](0020-admin-order-stream.md)), so there
