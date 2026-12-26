@@ -153,6 +153,31 @@ class AuditQueriesITTest {
         list("size", "100000").andExpect(jsonPath("$.size").value(200));
     }
 
+    @Test
+    void stats_countTheOrdersPlacedInThePeriod() throws Exception {
+        mockMvc.perform(get("/audit/stats").param("from", "2026-10-20T00:00:00Z").param("to", "2026-10-26T00:00:00Z"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.steps.placed").value(3))
+                .andExpect(jsonPath("$.steps.stockReserved").value(1))
+                .andExpect(jsonPath("$.branches.paymentFailed").value(2))
+                .andExpect(jsonPath("$.branches.stockReleased").value(3))
+                .andExpect(jsonPath("$.branches.cancelled").value(1))
+                .andExpect(jsonPath("$.inProgress").value(2))
+                .andExpect(jsonPath("$.duration.medianSeconds").value(3.0))
+                .andExpect(jsonPath("$.stockData.missing").value(2))
+                .andExpect(jsonPath("$.stockData.completeFrom").value("2026-10-25T08:00:00Z"))
+                .andExpect(jsonPath("$.incidents.count").value(0));
+    }
+
+    @Test
+    void stats_withoutAReadablePeriod_isABadRequest() throws Exception {
+        mockMvc.perform(get("/audit/stats")).andExpect(status().isBadRequest());
+        mockMvc.perform(get("/audit/stats").param("from", "2026-10-26T00:00:00Z").param("to", "2026-10-20T00:00:00Z"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/audit/stats").param("from", "2024-10-26T00:00:00Z").param("to", "2026-10-20T00:00:00Z"))
+                .andExpect(status().isBadRequest());
+    }
+
     private ResultActions timeline(String orderId) throws Exception {
         return mockMvc.perform(get("/audit/orders/{orderId}/timeline", orderId)).andExpect(status().isOk());
     }
