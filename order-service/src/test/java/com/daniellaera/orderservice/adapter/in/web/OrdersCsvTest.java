@@ -24,7 +24,7 @@ class OrdersCsvTest {
 
         assertThat(OrdersCsv.of(List.of(order))).isEqualTo("""
                 order_id,placed_at,status,customer,items,total_eur,payment_intent\r
-                7,2026-03-28T23:00:00Z,CONFIRMED,a@example.com,"2 x iPhone; 1 x Case, black",250.50,pi_1\r
+                7,2026-03-28T23:00:00Z,CONFIRMED,a@example.com,"2 x iPhone + 1 x Case, black",250.50,pi_1\r
                 """);
     }
 
@@ -39,6 +39,14 @@ class OrdersCsvTest {
     @ValueSource(strings = {"=1+1", "+1", "-1", "@SUM(A1)", "\t=1"})
     void aCellThatWouldBeAFormula_becomesText(String value) {
         assertThat(OrdersCsv.text(value)).isEqualTo("'" + value);
+    }
+
+    @Test
+    void aFormulaAfterASemicolonOrALineBreak_becomesText_becauseSomeSpreadsheetsStartACellThere() {
+        assertThat(OrdersCsv.text("x;=1+1")).isEqualTo("\"x;'=1+1\"");
+        assertThat(OrdersCsv.text("x; @SUM(A1);-2")).isEqualTo("\"x;' @SUM(A1);'-2\"");
+        assertThat(OrdersCsv.text("x\n=1+1")).isEqualTo("\"x\n'=1+1\"");
+        assertThat(OrdersCsv.text("Anti-glare a@b.com 1+1")).isEqualTo("Anti-glare a@b.com 1+1");
     }
 
     @Test

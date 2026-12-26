@@ -3,17 +3,19 @@ package com.daniellaera.orderservice.adapter.in.web;
 import com.daniellaera.orderservice.domain.model.Order;
 
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * Orders as CSV (RFC 4180), one line per order. Emails and product names are typed by users: a cell that a
- * spreadsheet would run as a formula starts with an apostrophe instead, which makes it text.
+ * spreadsheet would run as a formula starts with an apostrophe instead, which makes it text. Where the decimal sign is
+ * a comma, spreadsheets also start a cell at every semicolon, quoted or not.
  */
 final class OrdersCsv {
 
     private static final String HEADER = "order_id,placed_at,status,customer,items,total_eur,payment_intent";
-    private static final String FORMULA_STARTS = "=+-@\t\r";
+    private static final Pattern FORMULA_START = Pattern.compile("(^|[;\\t\\r\\n])(?=[ \\t\\r\\n]*[=+\\-@])|^(?=[\\t\\r])");
 
     private OrdersCsv() {
     }
@@ -40,15 +42,15 @@ final class OrdersCsv {
                 ? order.quantity() + " x " + order.productName()
                 : order.items().stream()
                         .map(item -> item.quantity() + " x " + item.productName())
-                        .collect(Collectors.joining("; "));
+                        .collect(Collectors.joining(" + "));
     }
 
     static String text(String value) {
         if (value == null || value.isEmpty()) {
             return "";
         }
-        String safe = FORMULA_STARTS.indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
-        return safe.chars().anyMatch(c -> c == ',' || c == '"' || c == '\n' || c == '\r')
+        String safe = FORMULA_START.matcher(value).replaceAll("$0'");
+        return safe.chars().anyMatch(c -> c == ',' || c == ';' || c == '"' || c == '\n' || c == '\r')
                 ? '"' + safe.replace("\"", "\"\"") + '"'
                 : safe;
     }
