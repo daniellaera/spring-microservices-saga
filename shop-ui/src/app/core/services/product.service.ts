@@ -9,6 +9,9 @@ export interface ProductDto {
   price: number;
 }
 
+/** this many or fewer: the stock is low */
+export const LOW_STOCK = 10;
+
 @Injectable({ providedIn: 'root' })
 export class ProductService {
   constructor(private http: HttpClient) {}

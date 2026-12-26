@@ -1,0 +1,20 @@
+.current { display: block; margin-bottom: 1.25rem; }
+.current + app-panel { display: block; margin-top: 2rem; }
+.orders { display: block; margin-top: 2.5rem; }
+.none { margin: 1rem 0; color: var(--shop-muted); }
+
+// one sheet with lines between the products, not a row of boxes: each cell's border lies on its neighbour's
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr));
+  margin: 0;
+  padding: 0 1px 1px 0;
+  list-style: none;
+
+  li { min-width: 0; margin: 0 -1px -1px 0; border: 1px solid var(--shop-line); background: var(--shop-panel); }
+}
+
+@media (max-width: 480px) {
+  .catalog { margin-inline: calc(-1 * var(--shop-space-4)); padding-right: 0; }
+  .catalog li { margin-right: 0; border-inline: 0; }
+}

@@ -1,0 +1,44 @@
+section { padding: 1rem 1.25rem 1.25rem; border-left: 4px solid var(--shop-accent); background: var(--shop-panel); }
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin-bottom: 1rem; }
+h2 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.what { min-width: 0; color: var(--shop-muted); overflow-wrap: anywhere; }
+.tools { margin-left: auto; white-space: nowrap; }
+p { margin: 1rem 0 0; }
+
+// each step but the last draws the line to the next one
+ol { display: flex; margin: 0; padding: 0; list-style: none; }
+li { position: relative; flex: 1; padding-top: 1.9rem; color: var(--shop-muted); }
+li:last-child { flex: 0 0 auto; }
+li:not(:last-child)::after { content: ''; position: absolute; top: 0.7rem; left: 1.9rem; right: 0.4rem; height: 2px; background: var(--shop-line-strong); }
+li small { font-size: 0.929rem; }
+li .pi {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--shop-line-strong);
+  border-radius: 50%;
+  font-size: 0.75rem;
+}
+.done { color: var(--shop-text); }
+.done:not(:last-child)::after { background: var(--shop-accent); }
+.done .pi { border-color: var(--shop-accent); background: var(--shop-accent); color: var(--shop-on-accent); }
+.done:last-child { color: var(--shop-good); font-weight: 600; }
+.done:last-child .pi { border-color: var(--shop-good); background: var(--shop-good); color: var(--shop-panel); }
+.now { color: var(--shop-text); font-weight: 600; }
+.now .pi { border-color: var(--shop-accent); }
+.now .pi::before { content: ''; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--shop-accent); animation: working 1s ease-in-out infinite alternate; }
+.bad { color: var(--shop-bad); font-weight: 600; }
+.bad .pi { border-color: var(--shop-bad); background: var(--shop-bad); color: var(--shop-panel); }
+@keyframes working { to { opacity: 0.25; } }
+
+@media (max-width: 480px) {
+  .tools { margin-left: -0.5rem; }
+  ol { flex-direction: column; gap: 0.9rem; }
+  li, li:last-child { flex: none; padding: 0.1rem 0 0 2.2rem; }
+  li:not(:last-child)::after { top: 1.6rem; bottom: -0.8rem; left: calc(0.75rem - 1px); right: auto; width: 2px; height: auto; }
+}

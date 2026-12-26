@@ -11,7 +11,7 @@ const cancel = (page: Page) => dialog(page).getByRole('button', { name: 'Cancel'
 const toast = (page: Page) => page.locator('p-toast');
 
 async function setQuantity(page: Page, quantity: string): Promise<void> {
-  const field = page.locator('#order-quantity');
+  const field = page.getByRole('article', { name: 'iPad Pro' }).getByLabel('Quantity');
   await field.click();
   await field.press('ControlOrMeta+a');
   await field.pressSequentially(quantity);
@@ -149,7 +149,7 @@ test('after a paid order the form starts clean, and the next purchase gets a new
   await payNow(page).click();
   await expect(dialog(page)).toHaveCount(0);
 
-  await expect(page.locator('#order-quantity')).toHaveValue('1');
+  await expect(page.getByRole('article', { name: 'iPad Pro' }).getByLabel('Quantity')).toHaveValue('1');
   await expect(page.getByText('Estimated total:').locator('strong')).toHaveText('799.99 €');
   await setQuantity(page, '3');
   await openPaymentForm(page);

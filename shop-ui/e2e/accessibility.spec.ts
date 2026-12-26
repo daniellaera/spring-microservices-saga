@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { loginAsAdmin } from './support/audit';
-import { stubDashboardApi } from './support/dashboard';
+import { order, stubDashboardApi } from './support/dashboard';
+import { loginAsUser } from './support/shop';
 
 // axe on the pages, in both themes: contrast, names, roles, and the order of headings
 
@@ -21,4 +22,23 @@ for (const theme of ['light', 'dark']) {
       expect(violations.map(v => `${v.impact} ${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')}`)).toEqual([]);
     });
   }
+
+  test(`shop, with an order on its way and its details, ${theme}`, async ({ page }) => {
+    await loginAsUser(page);
+    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
+    await stubDashboardApi(page, {
+      '/orders/stream': { status: 503, body: {} }, '/cart': { body: { items: [], total: 0 } },
+      '/orders/my': { body: { content: [order(60, 'PENDING'), order(59)], currentPage: 0, totalPages: 1, totalElements: 2 } }
+    });
+    await page.goto('/dashboard');
+    await expect(page.getByTestId('current-order')).toBeVisible();
+    await page.waitForTimeout(400);
+    const violations = async () => (await new AxeBuilder({ page }).analyze()).violations
+      .map(v => `${v.impact} ${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(' | ')}`);
+    expect(await violations()).toEqual([]);
+    await page.getByRole('button', { name: 'Details of order 60' }).click();
+    await expect(page.getByRole('dialog')).toContainText('1 × MacBook Pro');
+    await page.waitForTimeout(400);
+    expect(await violations()).toEqual([]);
+  });
 }

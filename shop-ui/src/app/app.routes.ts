@@ -29,8 +29,8 @@ export const routes: Routes = [
   {
     path: 'dashboard',
     loadComponent: () =>
-      import('./features/dashboard/dashboard.component')
-        .then(m => m.DashboardComponent),
+      import('./features/shop/shop.component')
+        .then(m => m.ShopComponent),
     canActivate: [authGuard]
   },
   {

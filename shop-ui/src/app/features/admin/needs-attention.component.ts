@@ -2,11 +2,10 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { RouterLink } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { OrderStats, SagaStats } from '../../core/services/dashboard.service';
-import { ProductDto } from '../../core/services/product.service';
+import { LOW_STOCK, ProductDto } from '../../core/services/product.service';
 import { Block } from '../../shared/block';
 import { dateTime, money } from '../../shared/format';
 
-export const LOW_STOCK = 10;
 const SHOWN = 4;
 
 const INCIDENTS: Record<string, string> = {

@@ -1,8 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { TopProduct } from '../../core/services/dashboard.service';
-import { ProductDto } from '../../core/services/product.service';
+import { LOW_STOCK, ProductDto } from '../../core/services/product.service';
 import { count, moneyRounded } from '../../shared/format';
-import { LOW_STOCK } from './needs-attention.component';
 
 @Component({
   selector: 'app-top-products',

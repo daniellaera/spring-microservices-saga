@@ -90,7 +90,8 @@ h1, h2, h3 { line-height: 1.25; }
 // Fingers need 44px; and iOS zooms into a field whose text is smaller than 16px
 @media (pointer: coarse) {
   .p-button { min-height: 44px; }
-  .p-button.p-button-icon-only { min-width: 44px; }
+  .p-button.p-button-icon-only, .p-inputnumber-button { min-width: 44px; }
+  .p-inputnumber-horizontal { min-height: 44px; }
   input, textarea, .p-inputtext, .p-select-label { font-size: 16px !important; }
 }
 
