@@ -33,7 +33,6 @@ export class TimeChartComponent {
   readonly series = input.required<ChartSeries[]>();
   readonly format = input.required<(value: number) => string>();
   readonly axisFormat = input.required<(value: number) => string>();
-  readonly integers = input(false);
   readonly height = input(210);
 
   protected readonly width = elementWidth();
@@ -42,7 +41,7 @@ export class TimeChartComponent {
   protected readonly plotHeight = computed(() => this.height() - TOP - BOTTOM);
   protected readonly scale = computed(() => {
     const totals = this.buckets().map((_, i) => this.series().reduce((sum, s) => sum + (s.values[i] || 0), 0));
-    return niceScale(Math.max(0, ...totals), 4, this.integers());
+    return niceScale(Math.max(0, ...totals));
   });
   protected readonly left = computed(() =>
     Math.max(...this.scale().ticks.map(tick => this.axisFormat()(tick).length)) * 6.6 + 10);

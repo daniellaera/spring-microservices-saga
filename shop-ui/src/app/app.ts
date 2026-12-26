@@ -9,6 +9,7 @@ import { CartService } from './core/services/cart.service';
 import { CheckoutService } from './core/services/checkout.service';
 import { CUSTOMER_STREAM, OrderStreamService } from './core/services/order-stream.service';
 import { OrderTracker } from './core/services/order-tracker.service';
+import { PaymentService } from './core/services/payment.service';
 import { handleHttpError } from './core/utils/error-handler.util';
 import { CartDrawerComponent } from './layout/cart/cart-drawer.component';
 import { CheckoutDialogComponent } from './layout/checkout/checkout-dialog.component';
@@ -40,6 +41,7 @@ export class App {
   private auth = inject(AuthService);
   private stream = inject(OrderStreamService);
   private messages = inject(MessageService);
+  private payments = inject(PaymentService);
   protected cart = inject(CartService);
   protected checkout = inject(CheckoutService);
 
@@ -64,6 +66,7 @@ export class App {
 
   private openShop(): void {
     this.stream.start(CUSTOMER_STREAM);
+    this.payments.prepare();
     this.cart.getCart().pipe(take(1)).subscribe({
       error: err => handleHttpError(err, this.messages, 'Could not load cart')
     });

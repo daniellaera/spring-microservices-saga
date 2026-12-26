@@ -7,6 +7,7 @@ describe('compare', () => {
     expect(text(112.4, 100)).toBe('+12 %');
     expect(text(104.24, 100)).toBe('+4.2 %');
     expect(text(50, 100)).toBe('−50 %');
+    expect(text(1_234_600, 100)).toBe('+1,234,500 %');
     expect(text(0, 100)).toBe('−100 %');
     expect(text(100, 100)).toBe('No change');
     expect(text(100.01, 100)).toBe('No change');

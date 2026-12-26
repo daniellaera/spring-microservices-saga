@@ -47,6 +47,21 @@ test('a load leaves the focus and the scroll position alone', async ({ page }) =
   expect(await page.evaluate(() => [document.activeElement?.tagName, window.scrollY])).toEqual(['BODY', 0]);
 });
 
+test('an admin and a visitor contact nobody but the shop: Stripe is for customers', async ({ page, browser }) => {
+  const visitor = await browser.newPage();
+  const others: string[] = [];
+  for (const tab of [page, visitor]) {
+    tab.on('request', request => new URL(request.url()).host !== 'localhost:18081' && others.push(request.url()));
+  }
+  await stubDashboardApi(page);
+  await page.goto('/dashboard');
+  await expect(rows(page)).toHaveCount(15);
+  await visitor.goto('/login');
+  await expect(visitor.getByRole('button', { name: 'Sign in' }).last()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(others).toEqual([]);
+});
+
 test('nothing yet: no percentage from zero, no broken chart, and one quiet line', async ({ page }) => {
   await stubDashboardApi(page, {
     '/orders/stats': { body: EMPTY_ORDER_STATS }, '/audit/stats': { body: EMPTY_SAGA_STATS },

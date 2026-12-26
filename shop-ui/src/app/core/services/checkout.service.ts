@@ -1,6 +1,6 @@
 import { Injectable, NgZone, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { StripeElements, StripePaymentElement } from '@stripe/stripe-js';
+import type { StripeElements, StripePaymentElement } from '@stripe/stripe-js';
 import { MessageService } from 'primeng/api';
 import { Subject, take } from 'rxjs';
 import { CartService } from './cart.service';

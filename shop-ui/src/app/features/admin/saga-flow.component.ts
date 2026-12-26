@@ -21,7 +21,7 @@ const NAMES: Record<StepKey, string> = {
         @if (time.orders) {
           Half of the orders are finished within <b class="num">{{ duration(time.medianSeconds) }}</b>,
           95&nbsp;% within <b class="num">{{ duration(time.p95Seconds) }}</b>.
-        } @else { No order of the period is finished yet. }
+        } @else { {{ stats().steps.placed ? 'No order of the period is finished yet.' : 'No orders in this period.' }} }
       }
       @if (stats().inProgress) {
         <button type="button" class="link" (click)="picked.emit('inProgress')">{{ count(stats().inProgress) }} in progress</button>

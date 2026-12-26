@@ -20,7 +20,8 @@ import { compare } from './compare';
     .good { color: var(--shop-good); }
     .bad { color: var(--shop-bad); }
     .note { margin: 0.75rem 0 0; color: var(--shop-muted); }
-    @media (max-width: 767px) { dl { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; } dl > div:first-child { grid-column: 1 / -1; } }
+    @media (max-width: 1100px) { dl { gap: 1.25rem 2rem; } dl > div:first-child { flex-basis: 16rem; } }
+    @media (max-width: 599px) { dl { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; } dl > div:first-child { grid-column: 1 / -1; } }
   `,
   template: `
     <dl>

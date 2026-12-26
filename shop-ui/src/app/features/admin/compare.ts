@@ -1,3 +1,5 @@
+import { count } from '../../shared/format';
+
 const NBSP = '\u00a0';
 
 export interface Change {
@@ -18,7 +20,7 @@ export function compare(current: number | null, previous: number | null, unit: '
   // as many digits as say something: 1.2 %, 34 %, 1240 %
   const size = Math.abs(change);
   const digits = size >= 9.95 ? 0 : 1;
-  const text = `${size.toFixed(digits)}${NBSP}${unit === 'points' ? 'pts' : '%'}`;
+  const text = `${digits ? size.toFixed(1) : count(size)}${NBSP}${unit === 'points' ? 'pts' : '%'}`;
   if (Number(size.toFixed(digits)) === 0) {
     return { text: 'No change', icon: 'pi pi-minus', tone: 'neutral' };
   }

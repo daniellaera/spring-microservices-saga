@@ -5,16 +5,15 @@ export interface Scale {
   ticks: number[];
 }
 
-/** Round ticks from 0 to at least max. For counts, no fractions. All zeros still get an axis. */
-export function niceScale(max: number, intervals = 4, integers = false): Scale {
+/** Round ticks from 0 to at least max, in whole units: orders and euros. All zeros still get an axis. */
+export function niceScale(max: number, intervals = 4): Scale {
   const top = Number.isFinite(max) && max > 0 ? max : 1;
   const rough = top / intervals;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   const step0 = [1, 2, 2.5, 5, 10].map(m => m * magnitude).find(s => s >= rough * (1 - 1e-9))!;
-  const step = integers ? Math.max(1, Math.ceil(step0)) : step0;
+  const step = Math.max(1, Math.ceil(step0));
   const steps = Math.ceil(top / step - 1e-9);
-  // 0.1 * 3 is 0.30000000000000004
-  const ticks = Array.from({ length: steps + 1 }, (_, i) => Number((i * step).toPrecision(12)));
+  const ticks = Array.from({ length: steps + 1 }, (_, i) => i * step);
   return { max: ticks[steps], ticks };
 }
 
