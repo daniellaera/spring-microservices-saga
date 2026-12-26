@@ -37,6 +37,7 @@ import static org.assertj.core.api.Assertions.within;
  *   8      09:01     no correlation id: payment failed, stock released, cancelled     6 s
  *   9      31 October 23:59:59, confirmed on 1 November: another period
  *   10     2 November 00:00: another period
+ *   11     09:02     no correlation id: payment failed, cancelled, no stock released  4 s
  * </pre>
  */
 @DataJpaTest
@@ -64,17 +65,18 @@ class SagaStatsJdbcAdapterITTest {
 
         SagaFlow flow = adapter.flowOf(FIRST_OF_NOVEMBER);
 
-        assertThat(flow.placed()).isEqualTo(8);
-        assertThat(flow.stockReserved()).as("1 once, 2, 3, 5, 6; not the older 7 and 8").isEqualTo(5);
+        assertThat(flow.placed()).isEqualTo(9);
+        assertThat(flow.stockReserved()).as("1 once, 2, 3, 5, 6; 7 because it was paid, 8 because its stock was released")
+                .isEqualTo(7);
         assertThat(flow.paid()).as("1, 2, 5, 7").isEqualTo(4);
         assertThat(flow.confirmed()).as("1, 2, 5, 7").isEqualTo(4);
         assertThat(flow.stockRejected()).as("4").isEqualTo(1);
-        assertThat(flow.paymentFailed()).as("3, 8").isEqualTo(2);
+        assertThat(flow.paymentFailed()).as("3, 8; 11 may have been out of stock").isEqualTo(2);
         assertThat(flow.stockReleased()).as("3, 8").isEqualTo(2);
         assertThat(flow.refunded()).as("3, 4").isEqualTo(2);
-        assertThat(flow.cancelled()).as("3, 4, 8").isEqualTo(3);
+        assertThat(flow.cancelled()).as("3, 4, 8, 11").isEqualTo(4);
         assertThat(flow.inProgress()).as("6").isEqualTo(1);
-        assertThat(flow.withoutStockData()).as("7, 8").isEqualTo(2);
+        assertThat(flow.withoutStockData()).as("11").isEqualTo(1);
         assertThat(flow.completeFrom()).isEqualTo("2026-11-01T00:00:00Z");
     }
 
@@ -84,10 +86,10 @@ class SagaStatsJdbcAdapterITTest {
 
         SagaFlow flow = adapter.flowOf(FIRST_OF_NOVEMBER);
 
-        // 1 2 3 4 5 6 10: the 4th is the median; 95 % is at 0.95 * 6 = 5.7, so 6 + 0.7 * (10 - 6)
-        assertThat(flow.finished()).isEqualTo(7);
+        // 1 2 3 4 4 5 6 10: the median is between the two 4s; 95 % is at 0.95 * 7 = 6.65, so 6 + 0.65 * (10 - 6)
+        assertThat(flow.finished()).isEqualTo(8);
         assertThat(flow.medianSeconds()).isEqualTo(4.0);
-        assertThat(flow.p95Seconds()).isCloseTo(8.8, within(1e-9));
+        assertThat(flow.p95Seconds()).isCloseTo(8.6, within(1e-9));
     }
 
     @Test
@@ -169,6 +171,10 @@ class SagaStatsJdbcAdapterITTest {
         event("STOCK_RESTORED", "PRODUCT", "3", null, "2026-11-01T09:01:05",
                 "{\"id\":\"a\",\"orderId\":8,\"productName\":\"Lamp\",\"quantity\":1}");
         event("ORDER_CANCELLED", "ORDER", "8", null, "2026-11-01T09:01:06");
+
+        event("ORDER_CREATED", "ORDER", "11", null, "2026-11-01T09:02:00");
+        event("PAYMENT_FAILED", "PAYMENT", "11", null, "2026-11-01T09:02:03");
+        event("ORDER_CANCELLED", "ORDER", "11", null, "2026-11-01T09:02:04");
 
         event("ORDER_CREATED", "ORDER", "9", "9", "2026-10-31T23:59:59");
         event("ORDER_CONFIRMED", "ORDER", "9", "9", "2026-11-01T00:00:01");

@@ -158,13 +158,14 @@ class AuditQueriesITTest {
         mockMvc.perform(get("/audit/stats").param("from", "2026-10-20T00:00:00Z").param("to", "2026-10-26T00:00:00Z"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.steps.placed").value(3))
-                .andExpect(jsonPath("$.steps.stockReserved").value(1))
+                // the two older orders too: their stock was released
+                .andExpect(jsonPath("$.steps.stockReserved").value(3))
                 .andExpect(jsonPath("$.branches.paymentFailed").value(2))
                 .andExpect(jsonPath("$.branches.stockReleased").value(3))
                 .andExpect(jsonPath("$.branches.cancelled").value(1))
                 .andExpect(jsonPath("$.inProgress").value(2))
                 .andExpect(jsonPath("$.duration.medianSeconds").value(3.0))
-                .andExpect(jsonPath("$.stockData.missing").value(2))
+                .andExpect(jsonPath("$.stockData.missing").value(0))
                 .andExpect(jsonPath("$.stockData.completeFrom").value("2026-10-25T08:00:00Z"))
                 .andExpect(jsonPath("$.incidents.count").value(0));
     }

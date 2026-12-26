@@ -17,8 +17,9 @@ public record SagaStatsDTO(Instant from, Instant to, Steps steps, Branches branc
     public record Duration(long orders, Double medianSeconds, Double p95Seconds) {}
 
     /**
-     * Orders recorded before events had a correlation id count in no stock step: missing of them, and complete data
-     * from the order placed at completeFrom on (null when no order of the period has it).
+     * Before events had a correlation id, a reservation named no order. For missing of the period's orders it is not
+     * known whether their stock was reserved, so a failure counts in neither branch. The data is complete from the
+     * order placed at completeFrom on (null when no order of the period has it).
      */
     public record StockData(long missing, Instant completeFrom) {}
 

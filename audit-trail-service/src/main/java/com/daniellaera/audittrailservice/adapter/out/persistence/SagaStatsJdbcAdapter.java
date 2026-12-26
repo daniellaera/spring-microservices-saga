@@ -19,7 +19,8 @@ import java.util.List;
 /**
  * One pass over the period's saga events, grouped by order and then counted. An event belongs to the order of its
  * correlation id or, before that existed, to the one findTimeline would match it with: order and payment events by
- * their entity, STOCK_RESTORED by its payload. created_at is UTC.
+ * their entity, STOCK_RESTORED by its payload. STOCK_DEDUCTED of that time names no order: the stock was reserved when
+ * the order was paid or its stock released, and otherwise it is not known. created_at is UTC.
  */
 @Component
 @RequiredArgsConstructor
@@ -55,26 +56,27 @@ public class SagaStatsJdbcAdapter implements SagaStatsRepository {
                 WHERE order_id IS NOT NULL
                 GROUP BY order_id
             ), placed AS (
-                SELECT *, extract(epoch FROM greatest(finished_at, placed_at) - placed_at)
-                              * CASE WHEN finished_at IS NOT NULL THEN 1 END AS seconds
+                SELECT *, reserved OR paid OR released AS had_stock,
+                       extract(epoch FROM greatest(finished_at, placed_at) - placed_at)
+                           * CASE WHEN finished_at IS NOT NULL THEN 1 END AS seconds
                 FROM orders
                 WHERE placed_at >= :from AND placed_at < :to
             )
-            SELECT count(*)                                                     AS placed,
-                   count(*) FILTER (WHERE reserved)                             AS reserved,
-                   count(*) FILTER (WHERE paid)                                 AS paid,
-                   count(*) FILTER (WHERE confirmed)                            AS confirmed,
-                   count(*) FILTER (WHERE failed AND NOT reserved AND complete) AS rejected,
-                   count(*) FILTER (WHERE failed AND (reserved OR NOT complete)) AS failed,
-                   count(*) FILTER (WHERE released)                             AS released,
-                   count(*) FILTER (WHERE refunded)                             AS refunded,
-                   count(*) FILTER (WHERE cancelled)                            AS cancelled,
-                   count(*) FILTER (WHERE finished_at IS NULL)                  AS in_progress,
-                   count(seconds)                                               AS finished,
-                   percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds)         AS median,
-                   percentile_cont(0.95) WITHIN GROUP (ORDER BY seconds)        AS p95,
-                   count(*) FILTER (WHERE NOT complete)                         AS incomplete,
-                   min(placed_at) FILTER (WHERE complete)                       AS complete_from
+            SELECT count(*)                                              AS placed,
+                   count(*) FILTER (WHERE had_stock)                     AS reserved,
+                   count(*) FILTER (WHERE paid)                          AS paid,
+                   count(*) FILTER (WHERE confirmed)                     AS confirmed,
+                   count(*) FILTER (WHERE failed AND NOT had_stock AND complete) AS rejected,
+                   count(*) FILTER (WHERE failed AND had_stock)          AS failed,
+                   count(*) FILTER (WHERE released)                      AS released,
+                   count(*) FILTER (WHERE refunded)                      AS refunded,
+                   count(*) FILTER (WHERE cancelled)                     AS cancelled,
+                   count(*) FILTER (WHERE finished_at IS NULL)           AS in_progress,
+                   count(seconds)                                        AS finished,
+                   percentile_cont(0.5) WITHIN GROUP (ORDER BY seconds)  AS median,
+                   percentile_cont(0.95) WITHIN GROUP (ORDER BY seconds) AS p95,
+                   count(*) FILTER (WHERE NOT had_stock AND NOT complete) AS unknown_stock,
+                   min(placed_at) FILTER (WHERE complete)                AS complete_from
             FROM placed""";
 
     private final JdbcClient jdbcClient;
@@ -89,7 +91,7 @@ public class SagaStatsJdbcAdapter implements SagaStatsRepository {
                         rs.getLong("confirmed"), rs.getLong("rejected"), rs.getLong("failed"), rs.getLong("released"),
                         rs.getLong("refunded"), rs.getLong("cancelled"), rs.getLong("in_progress"),
                         rs.getLong("finished"), rs.getObject("median", Double.class), rs.getObject("p95", Double.class),
-                        rs.getLong("incomplete"), instant(rs.getObject("complete_from", LocalDateTime.class))))
+                        rs.getLong("unknown_stock"), instant(rs.getObject("complete_from", LocalDateTime.class))))
                 .single();
     }
 

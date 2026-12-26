@@ -47,8 +47,8 @@ const NAMES: Record<StepKey, string> = {
     </div>
     @if (stats().stockData.missing; as missing) {
       <p class="note">
-        {{ count(missing) }} older {{ missing === 1 ? 'order has' : 'orders have' }} no stock data
-        and {{ missing === 1 ? 'is' : 'are' }} missing from “Stock reserved” and “Out of stock”.
+        For {{ count(missing) }} older {{ missing === 1 ? 'order' : 'orders' }} it was not recorded whether the stock or the
+        payment failed: {{ missing === 1 ? 'it is' : 'they are' }} in neither “Out of stock” nor “Payment failed”.
         @if (stats().stockData.completeFrom; as since) { The data is complete since {{ day(since) }}. }
       </p>
     }
