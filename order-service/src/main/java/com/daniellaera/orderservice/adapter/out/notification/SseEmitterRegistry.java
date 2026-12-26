@@ -1,82 +1,74 @@
 package com.daniellaera.orderservice.adapter.out.notification;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.MediaType;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
+/**
+ * The two live streams: each customer's own orders, and every order for the admins. Pushing only queues the event on
+ * each connection, so neither the Kafka listener nor a request that places an order ever waits for a browser.
+ */
 @Component
 @Slf4j
 public class SseEmitterRegistry {
 
-    private final Map<String, List<SseEmitter>> emitters = new ConcurrentHashMap<>();
+    static final int MAX_CONNECTIONS_PER_USER = 10;
+
+    private final SseChannel customers = new SseChannel(MAX_CONNECTIONS_PER_USER);
+    private final SseChannel admins = new SseChannel(MAX_CONNECTIONS_PER_USER);
 
     protected SseEmitter createEmitter() {
         return new SseEmitter(Long.MAX_VALUE);
     }
 
+    /** The stream of the user's own orders. */
     public SseEmitter register(String userEmail) {
-        List<SseEmitter> existing = emitters.computeIfAbsent(
-                userEmail, k -> Collections.synchronizedList(new ArrayList<>()));
+        return open(customers, userEmail);
+    }
 
-        // keep only 1 emitter per user — complete and remove all old ones
-        while (!existing.isEmpty()) {
-            SseEmitter old = existing.remove(0);
-            try { old.complete(); } catch (Exception ignored) {}
-        }
-
-        SseEmitter emitter = createEmitter();
-        existing.add(emitter);
-
-        Runnable cleanup = () -> removeEmitter(userEmail, emitter);
-        emitter.onCompletion(cleanup);
-        emitter.onTimeout(cleanup);
-        emitter.onError(e -> cleanup.run());
-
-        log.info("=== SSE: registered emitter for {}, total: {}",
-                userEmail, existing.size());
-        return emitter;
+    /** The stream of everyone's orders. Only the gateway checks that the user is an ADMIN (ADR 4). */
+    public SseEmitter registerAdmin(String userEmail) {
+        return open(admins, userEmail);
     }
 
     public void pushToUser(String userEmail, Object data) {
-        List<SseEmitter> userEmitters = emitters.getOrDefault(userEmail, List.of());
-        List<SseEmitter> dead = new ArrayList<>();
-
-        for (SseEmitter emitter : userEmitters) {
-            try {
-                emitter.send(SseEmitter.event()
-                        .name("order-update")
-                        .data(data, MediaType.APPLICATION_JSON));
-            } catch (Exception e) {
-                log.warn("=== SSE: failed to push to {}: {}", userEmail, e.getMessage());
-                dead.add(emitter);
-            }
-        }
-
-        dead.forEach(e -> {
-            try { removeEmitter(userEmail, e); } catch (Exception ignored) {}
-        });
+        customers.sendTo(userEmail, new SseMessage("order-update", data));
     }
 
     public void pushToAll(Object data) {
-        emitters.keySet().forEach(email -> pushToUser(email, data));
+        customers.sendToAll(new SseMessage("order-update", data));
     }
 
-    private void removeEmitter(String userEmail, SseEmitter emitter) {
-        List<SseEmitter> list = emitters.get(userEmail);
-        if (list != null) {
-            list.remove(emitter);
-            if (list.isEmpty()) emitters.remove(userEmail);
-        }
+    public void pushToAdmins(String eventName, Object data) {
+        admins.sendToAll(new SseMessage(eventName, data));
+    }
+
+    // Also how a connection whose browser vanished is found: writing to it fails
+    @Scheduled(fixedRateString = "${order.stream.heartbeat:25s}", initialDelayString = "${order.stream.heartbeat:25s}")
+    void heartbeat() {
+        customers.sendToAll(SseMessage.HEARTBEAT);
+        admins.sendToAll(SseMessage.HEARTBEAT);
+    }
+
+    // Before the web server stops: a graceful shutdown waits up to 30 s for open requests, and a stream never ends by
+    // itself. The browsers reconnect.
+    @EventListener(ContextClosedEvent.class)
+    void closeAll() {
+        customers.closeAll();
+        admins.closeAll();
     }
 
     public int totalConnections() {
-        return emitters.values().stream().mapToInt(List::size).sum();
+        return customers.size() + admins.size();
+    }
+
+    private SseEmitter open(SseChannel channel, String userEmail) {
+        SseEmitter emitter = createEmitter();
+        channel.open(userEmail, emitter);
+        log.info("=== SSE: registered emitter, total: {}", totalConnections());
+        return emitter;
     }
 }

@@ -2,7 +2,10 @@ package com.daniellaera.orderservice.application;
 
 import com.daniellaera.orderservice.application.fakes.InMemoryOrderRepository;
 import com.daniellaera.orderservice.domain.model.Order;
+import com.daniellaera.orderservice.domain.model.OrderExport;
+import com.daniellaera.orderservice.domain.model.OrderFilter;
 import com.daniellaera.orderservice.domain.model.OrderItem;
+import com.daniellaera.orderservice.domain.model.OrderSort;
 import com.daniellaera.orderservice.domain.model.OrderStatus;
 import com.daniellaera.orderservice.domain.model.PageQuery;
 import com.daniellaera.orderservice.domain.model.PageResult;
@@ -16,13 +19,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ListOrdersServiceTest {
 
     private final InMemoryOrderRepository repository = new InMemoryOrderRepository();
-    private final ListOrdersService service = new ListOrdersService(repository);
+    private final ListOrdersService service = new ListOrdersService(repository, 2);
 
     @Test
     void listAllOrders_returnsEveryOrder() {
         save("user@test.com", "MacBook Pro");
 
-        PageResult<Order> result = service.listAllOrders(new PageQuery(0, 10));
+        PageResult<Order> result = service.listAllOrders(OrderFilter.none(), OrderSort.NEWEST_FIRST, new PageQuery(0, 10));
 
         assertThat(result.content()).hasSize(1);
         assertThat(result.content().getFirst().productName()).isEqualTo("MacBook Pro");
@@ -34,7 +37,7 @@ class ListOrdersServiceTest {
     void listAllOrders_returnsPageMetadata() {
         save("user@test.com", "MacBook Pro");
 
-        PageResult<Order> result = service.listAllOrders(new PageQuery(0, 10));
+        PageResult<Order> result = service.listAllOrders(OrderFilter.none(), OrderSort.NEWEST_FIRST, new PageQuery(0, 10));
 
         assertThat(result.content()).hasSize(1);
         assertThat(result.page()).isEqualTo(0);
@@ -72,6 +75,34 @@ class ListOrdersServiceTest {
         assertThat(page1.content()).extracting(Order::id).containsExactly(first.id());
         assertThat(page1.hasPrevious()).isTrue();
         assertThat(page1.totalPages()).isEqualTo(2);
+    }
+
+    @Test
+    void listAllOrders_passesTheFilterAndTheSortOn() {
+        Order first = save("user@test.com", "First");
+        Order second = save("user@test.com", "Second");
+        second.applyPaymentResult(true);
+        repository.save(second);
+
+        assertThat(service.listAllOrders(new OrderFilter(OrderStatus.CONFIRMED, null, null, null),
+                OrderSort.NEWEST_FIRST, new PageQuery(0, 10)).content()).extracting(Order::id).containsExactly(second.id());
+        assertThat(service.listAllOrders(OrderFilter.none(), OrderSort.OLDEST_FIRST, new PageQuery(0, 10)).content())
+                .extracting(Order::id).containsExactly(first.id(), second.id());
+    }
+
+    @Test
+    void exportOrders_stopsAtTheMaximum_andSaysSo() {
+        save("user@test.com", "First");
+        Order second = save("user@test.com", "Second");
+
+        OrderExport whole = service.exportOrders(OrderFilter.none(), OrderSort.NEWEST_FIRST);
+        assertThat(whole.orders()).hasSize(2);
+        assertThat(whole.truncated()).isFalse();
+
+        Order third = save("user@test.com", "Third");
+        OrderExport cut = service.exportOrders(OrderFilter.none(), OrderSort.NEWEST_FIRST);
+        assertThat(cut.orders()).extracting(Order::id).containsExactly(third.id(), second.id());
+        assertThat(cut.truncated()).isTrue();
     }
 
     private Order save(String userEmail, String productName) {

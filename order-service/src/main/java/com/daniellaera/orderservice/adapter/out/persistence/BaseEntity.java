@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @MappedSuperclass
 @Getter
@@ -16,8 +17,10 @@ public abstract class BaseEntity {
 
     private LocalDateTime createdAt;
 
+    // UTC whatever the JVM's zone: the column has no offset. The containers run in UTC, so nothing changes there;
+    // a local run used to store the developer's own time.
     @PrePersist
     protected void onCreate() {
-        createdAt = LocalDateTime.now();
+        createdAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 }

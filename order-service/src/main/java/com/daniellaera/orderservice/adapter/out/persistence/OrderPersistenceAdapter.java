@@ -1,7 +1,9 @@
 package com.daniellaera.orderservice.adapter.out.persistence;
 
 import com.daniellaera.orderservice.domain.model.Order;
+import com.daniellaera.orderservice.domain.model.OrderFilter;
 import com.daniellaera.orderservice.domain.model.OrderNotFoundException;
+import com.daniellaera.orderservice.domain.model.OrderSort;
 import com.daniellaera.orderservice.domain.model.PageQuery;
 import com.daniellaera.orderservice.domain.model.PageResult;
 import com.daniellaera.orderservice.domain.port.out.OrderRepository;
@@ -45,12 +47,23 @@ public class OrderPersistenceAdapter implements OrderRepository {
     }
 
     @Override
-    public PageResult<Order> findAll(PageQuery page) {
-        return toPageResult(orderJpaRepository.findAll(newestFirst(page)));
+    public PageResult<Order> findAll(OrderFilter filter, OrderSort sort, PageQuery page) {
+        return toPageResult(orderJpaRepository.findAll(OrderSpecifications.matching(filter),
+                PageRequest.of(page.page(), page.size(), toSort(sort))));
     }
 
     private static Pageable newestFirst(PageQuery page) {
-        return PageRequest.of(page.page(), page.size(), Sort.by(Sort.Direction.DESC, "createdAt"));
+        return PageRequest.of(page.page(), page.size(), toSort(OrderSort.NEWEST_FIRST));
+    }
+
+    // the id breaks ties, so that an order is never on two pages, or on none
+    private static Sort toSort(OrderSort sort) {
+        return switch (sort) {
+            case NEWEST_FIRST -> Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
+            case OLDEST_FIRST -> Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id"));
+            case HIGHEST_TOTAL -> Sort.by(Sort.Order.desc("totalAmount").nullsLast(), Sort.Order.desc("id"));
+            case LOWEST_TOTAL -> Sort.by(Sort.Order.asc("totalAmount").nullsLast(), Sort.Order.desc("id"));
+        };
     }
 
     private static PageResult<Order> toPageResult(Page<OrderJpaEntity> result) {

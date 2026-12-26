@@ -1,6 +1,8 @@
 package com.daniellaera.orderservice.adapter.in.web;
 
 import com.daniellaera.orderservice.domain.model.Order;
+import com.daniellaera.orderservice.domain.model.OrderFilter;
+import com.daniellaera.orderservice.domain.model.OrderSort;
 import com.daniellaera.orderservice.domain.model.OrderStatus;
 import com.daniellaera.orderservice.domain.model.PageQuery;
 import com.daniellaera.orderservice.domain.model.PageResult;
@@ -94,13 +96,25 @@ class OrderControllerTest {
                 order(2L, "iPhone", BigDecimal.valueOf(799.99), OrderStatus.CONFIRMED, "user2@test.com")
         );
         PageResult<Order> paged = new PageResult<>(orders, 0, 1, 2L, false, false);
-        when(listOrdersQuery.listAllOrders(new PageQuery(0, 10))).thenReturn(paged);
+        when(listOrdersQuery.listAllOrders(OrderFilter.none(), OrderSort.NEWEST_FIRST, new PageQuery(0, 10))).thenReturn(paged);
 
         mockMvc.perform(get("/orders"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].userEmail").value("user1@test.com"))
                 .andExpect(jsonPath("$.content[1].userEmail").value("user2@test.com"));
+    }
+
+    @Test
+    void aPageOfAnySize_isCappedAt200() throws Exception {
+        PageResult<Order> none = new PageResult<>(List.of(), 0, 0, 0L, false, false);
+        when(listOrdersQuery.listAllOrders(OrderFilter.none(), OrderSort.NEWEST_FIRST, new PageQuery(0, 200)))
+                .thenReturn(none);
+        when(listOrdersQuery.listOrdersOf("user@test.com", new PageQuery(0, 200))).thenReturn(none);
+
+        mockMvc.perform(get("/orders").param("size", "1000000").param("page", "-1")).andExpect(status().isOk());
+        mockMvc.perform(get("/orders/my").header("X-User-Email", "user@test.com").param("size", "1000000"))
+                .andExpect(status().isOk());
     }
 
     private static Order order(Long id, String productName, BigDecimal price, OrderStatus status, String userEmail) {
