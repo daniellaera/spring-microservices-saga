@@ -103,7 +103,26 @@ nav {
   &:hover { background: var(--shop-inset); }
 }
 
+.palette {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 32px;
+  margin-right: 0.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius);
+  background: none;
+  color: var(--shop-muted);
+  cursor: pointer;
+
+  &:hover { background: var(--shop-inset); }
+  kbd { font: inherit; font-size: 0.857rem; }
+  @media (max-width: 767px) { border-color: transparent; kbd { display: none; } }
+}
+
 .account {
+  flex: none;
   width: 32px;
   height: 32px;
   margin-left: 0.5rem;
@@ -113,6 +132,7 @@ nav {
 }
 
 @media (pointer: coarse) {
+  .palette { min-width: 44px; height: 44px; justify-content: center; }
   .cart { width: 44px; height: 44px; }
   .account { width: 44px; height: 44px; margin-left: 0; }
 }

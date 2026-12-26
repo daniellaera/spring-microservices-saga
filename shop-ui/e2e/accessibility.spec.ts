@@ -41,4 +41,27 @@ for (const theme of ['light', 'dark']) {
     await page.waitForTimeout(400);
     expect(await violations()).toEqual([]);
   });
+
+  for (const path of ['/login', '/register']) {
+    test(`${path}, ${theme}`, async ({ page }) => {
+      await page.addInitScript(value => localStorage.setItem('theme', value), theme);
+      await page.goto(path);
+      await expect(page.getByLabel('Email')).toBeVisible();
+      await page.waitForTimeout(200);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map(v => `${v.impact} ${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    });
+  }
+
+  test(`command palette, ${theme}`, async ({ page }) => {
+    await loginAsAdmin(page);
+    await page.addInitScript(value => localStorage.setItem('theme', value), theme);
+    await stubDashboardApi(page);
+    await page.goto('/products');
+    await page.getByRole('button', { name: 'Go to an order' }).click();
+    await page.keyboard.type('pro');
+    await page.waitForTimeout(400);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map(v => `${v.impact} ${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  });
 }

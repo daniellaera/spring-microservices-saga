@@ -1,0 +1,27 @@
+h1 { margin: 0 0 1.25rem; font-size: 1.5rem; letter-spacing: -0.015em; }
+
+/* as specific as the preset's own rules for a small table */
+:host ::ng-deep .p-datatable.p-datatable-sm .p-datatable-header { padding: 0 0 1rem; border: 0; }
+:host ::ng-deep .p-datatable.p-datatable-sm .p-datatable-thead > tr > th { color: var(--shop-muted); font-weight: 500; }
+
+// two lines per event instead of a table that scrolls sideways
+@media (max-width: 767px) {
+  :host ::ng-deep {
+    .p-datatable-thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .p-datatable-table, .p-datatable-tbody { display: block; }
+    .p-datatable-tbody > tr { display: block; border-top: 1px solid var(--shop-line); }
+    .p-datatable-tbody > tr > td { display: block; border: 0; }
+    .p-datatable-tbody > tr:has(> td:nth-child(4)) {
+      display: grid;
+      grid-template: 'toggle event' auto 'toggle time' auto 'toggle user' auto / auto minmax(0, 1fr);
+      align-items: center;
+      padding: 0.5rem 0;
+      > td { padding: 0.15rem 0; }
+      > td:nth-child(1) { grid-area: toggle; }
+      > td:nth-child(2) { grid-area: time; color: var(--shop-muted); }
+      > td:nth-child(3) { grid-area: event; }
+      > td:nth-child(4) { grid-area: user; color: var(--shop-muted); overflow-wrap: anywhere; }
+      > td:nth-child(n + 5) { display: none; }
+    }
+  }
+}

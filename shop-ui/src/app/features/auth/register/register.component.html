@@ -1,20 +1,18 @@
-<div class="min-h-screen surface-ground flex align-items-center
-            justify-content-center px-3">
-  <div style="width:100%; max-width:400px">
-    <div class="text-center mb-5">
-      <i class="pi pi-shopping-cart text-primary"
-         style="font-size:3rem"></i>
-      <h1 class="text-3xl font-bold mt-3 mb-1">Online Shop</h1>
-      <p class="text-color-secondary m-0">Create your account</p>
-    </div>
-    <p-card styleClass="shadow-4">
+<div class="auth">
+  <header>
+    <h1>Create your account</h1>
+    <p>for Online Shop</p>
+  </header>
+    <section class="sheet">
       <div class="flex flex-column gap-4">
         <div class="flex flex-column gap-2">
-          <label class="font-medium text-sm">Email</label>
+          <label for="email">Email</label>
           <div class="relative">
             <input
               pInputText
               type="email"
+              id="email"
+              autocomplete="username"
               [(ngModel)]="email"
               (ngModelChange)="onEmailInput($event)"
               placeholder="you@example.com"
@@ -41,18 +39,22 @@
           }
         </div>
         <div class="flex flex-column gap-2">
-          <label class="font-medium text-sm">Password</label>
+          <label for="password">Password</label>
           <p-password
             [(ngModel)]="password"
+            inputId="password"
+            autocomplete="new-password"
             [toggleMask]="true"
             styleClass="w-full"
             inputStyleClass="w-full"
             placeholder="••••••••" />
         </div>
         <div class="flex flex-column gap-2">
-          <label class="font-medium text-sm">Confirm Password</label>
+          <label for="confirm-password">Confirm password</label>
           <p-password
             [(ngModel)]="confirmPassword"
+            inputId="confirm-password"
+            autocomplete="new-password"
             [feedback]="false"
             [toggleMask]="true"
             styleClass="w-full"
@@ -65,26 +67,11 @@
         </div>
         <p-button
           label="Create account"
-          icon="pi pi-user-plus"
           styleClass="w-full"
-          size="large"
           [loading]="loading"
           [disabled]="emailTaken || emailCheckLoading || loading || !email.trim() || !password || !confirmPassword"
           (onClick)="register()" />
-        <p-divider align="center">
-          <span class="text-color-secondary text-sm">
-            Already have an account?
-          </span>
-        </p-divider>
-        <p-button
-          label="Sign in"
-          icon="pi pi-sign-in"
-          styleClass="w-full"
-          severity="secondary"
-          [outlined]="true"
-          size="large"
-          (onClick)="router.navigate(['/login'])" />
+        <p class="other">Already have an account? <a routerLink="/login" class="font-medium">Sign in</a></p>
       </div>
-    </p-card>
-  </div>
+    </section>
 </div>

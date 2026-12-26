@@ -1,6 +1,6 @@
 <div class="page">
-  <p-card>
-    <h1 class="m-0 mb-3 text-xl">Audit Trail</h1>
+  <h1>Audit Trail</h1>
+  <section class="sheet">
     <div style="overflow-x:auto; -webkit-overflow-scrolling:touch">
     <p-table
       [value]="events"
@@ -74,7 +74,7 @@
               [rounded]="true" />
           </td>
           <!-- in the browser's time zone -->
-          <td>{{ instantOf(event) | date:'yyyy-MM-dd HH:mm:ss' }}</td>
+          <td class="num">{{ instantOf(event) | date:'yyyy-MM-dd HH:mm:ss' }}</td>
           <td>
             <div class="flex align-items-center gap-2">
               <p-tag [value]="event.eventType" [severity]="severityFor(event.eventType)" />
@@ -97,7 +97,7 @@
       <ng-template pTemplate="expandedrow" let-event>
         <tr>
           <td colspan="6">
-            <pre class="m-0 p-3 surface-100 border-round text-sm"
+            <pre class="m-0 p-3 inset text-sm"
                  style="white-space:pre-wrap; word-break:break-word">{{ formatPayload(event.payload) }}</pre>
           </td>
         </tr>
@@ -116,5 +116,5 @@
       </ng-template>
     </p-table>
     </div>
-  </p-card>
+  </section>
 </div>

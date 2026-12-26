@@ -66,6 +66,19 @@ h1, h2, h3 { line-height: 1.25; }
   @media (max-width: 767px) { padding: var(--shop-space-4) var(--shop-space-4) var(--shop-space-6); }
 }
 
+// A place to work in has a surface; everything else sits on the page
+.sheet {
+  display: block;
+  padding: 1.5rem;
+  border: 1px solid var(--shop-line);
+  border-radius: var(--shop-radius);
+  background: var(--shop-panel);
+}
+
+@media (max-width: 767px) {
+  .page .sheet { margin-inline: calc(-1 * var(--shop-space-4)); padding: 1.25rem var(--shop-space-4); border-inline: 0; border-radius: 0; }
+}
+
 .inset {
   padding: var(--shop-space-3);
   border-radius: var(--shop-radius);

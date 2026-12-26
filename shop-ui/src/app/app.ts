@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -13,18 +13,21 @@ import { PaymentService } from './core/services/payment.service';
 import { handleHttpError } from './core/utils/error-handler.util';
 import { CartDrawerComponent } from './layout/cart/cart-drawer.component';
 import { CheckoutDialogComponent } from './layout/checkout/checkout-dialog.component';
+import { CommandPaletteComponent } from './layout/palette/command-palette.component';
 import { NavbarComponent } from './layout/navbar/navbar.component';
 
 /** The shell: what is there on every page, with the messages, the cart and the checkout the pages share. */
 @Component({
   selector: 'app-root',
   imports: [
-    RouterOutlet, NavbarComponent, ConfirmDialogModule, ToastModule, CartDrawerComponent, CheckoutDialogComponent
+    RouterOutlet, NavbarComponent, ConfirmDialogModule, ToastModule, CartDrawerComponent, CheckoutDialogComponent,
+    CommandPaletteComponent
   ],
   providers: [MessageService, CheckoutService, OrderTracker],
+  host: { '(document:keydown)': 'onKey($event)' },
   template: `
     <p-confirmDialog [pt]="confirmAttributes" />
-    <app-navbar />
+    <app-navbar (paletteOpened)="palette.set(true)" />
     <main>
       <router-outlet />
     </main>
@@ -34,6 +37,9 @@ import { NavbarComponent } from './layout/navbar/navbar.component';
     }
     @defer (when checkout.purchase(); prefetch on idle) {
       <app-checkout-dialog />
+    }
+    @defer (when palette()) {
+      @if (palette()) { <app-command-palette [(visible)]="palette" /> }
     }
   `
 })
@@ -48,6 +54,10 @@ export class App {
   // PrimeNG puts role=alertdialog on the element around the dialog too, where it has no name and never goes away
   protected confirmAttributes = { host: { role: 'presentation' } };
 
+  /** the admins' way to an order, a product or a page; a customer has one page */
+  protected palette = signal(false);
+
+  protected isAdmin = computed(() => this.auth.isLoggedIn() && this.auth.isAdmin());
   protected isCustomer = computed(() => this.auth.isLoggedIn() && !this.auth.isAdmin());
 
   constructor() {
@@ -62,6 +72,13 @@ export class App {
         untracked(() => this.stream.stop());
       }
     });
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+    if (!this.isAdmin()) return;
+    event.preventDefault();
+    this.palette.set(true);
   }
 
   private openShop(): void {

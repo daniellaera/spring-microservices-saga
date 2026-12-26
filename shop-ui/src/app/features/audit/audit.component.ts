@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { TableLazyLoadEvent, TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
-import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
@@ -32,9 +31,10 @@ const SEARCH_DEBOUNCE_MS = 300;
   selector: 'app-audit',
   standalone: true,
   imports: [
-    CommonModule, DatePipe, FormsModule, RouterLink, TableModule, TagModule, CardModule,
+    CommonModule, DatePipe, FormsModule, RouterLink, TableModule, TagModule,
     ButtonModule, InputTextModule, SelectModule
   ],
+  styleUrl: './audit.component.scss',
   templateUrl: './audit.component.html'
 })
 export class AuditComponent implements OnInit, OnDestroy {

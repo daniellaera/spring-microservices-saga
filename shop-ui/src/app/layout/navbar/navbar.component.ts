@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { ConfirmationService, MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -46,6 +46,8 @@ export class NavbarComponent {
   protected cartCount = this.cart.itemCount;
 
   protected pages = computed(() => this.isLoggedIn() && this.isAdmin() ? ADMIN_PAGES : []);
+  readonly paletteOpened = output<void>();
+  protected readonly shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
   protected showProfile = signal(false);
 
   protected version = environment.version;

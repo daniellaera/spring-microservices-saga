@@ -5,6 +5,7 @@ import { OrderStats, SagaStats } from '../../core/services/dashboard.service';
 import { LOW_STOCK, ProductDto } from '../../core/services/product.service';
 import { Block } from '../../shared/block';
 import { dateTime, money } from '../../shared/format';
+import { RestockComponent } from '../../shared/restock.component';
 
 const SHOWN = 4;
 
@@ -21,13 +22,15 @@ interface Item {
   id: string;
   text: string;
   detail: string;
-  link: { path: (string | number)[]; label: string; aria?: string } | null;
+  title?: string;
+  link?: { path: (string | number)[]; label: string; aria?: string };
+  restock?: ProductDto;
 }
 
 /** What somebody has to act on. One quiet line when there is nothing, but only once every source has answered. */
 @Component({
   selector: 'app-needs-attention',
-  imports: [RouterLink, ButtonModule],
+  imports: [RouterLink, ButtonModule, RestockComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     :host { display: block; min-height: 1.5rem; }
@@ -40,6 +43,7 @@ interface Item {
     ul { margin: 0; padding: 0; list-style: none; }
     li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0; }
     li > span { min-width: 0; overflow-wrap: anywhere; }
+    .who { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
     a { white-space: nowrap; }
     .more { color: var(--shop-text); }
   `,
@@ -52,8 +56,9 @@ interface Item {
             <ul>
               @for (item of group.items; track item.id) {
                 <li>
-                  <span>{{ item.text }}, <span class="num">{{ item.detail }}</span></span>
+                  <span [title]="item.title ?? ''"><span class="who">{{ item.text }},</span>&ngsp;<span class="num">{{ item.detail }}</span></span>
                   @if (item.link; as link) { <a [routerLink]="link.path" [attr.aria-label]="link.aria ?? null">{{ link.label }}</a> }
+                  @if (item.restock; as product) { <app-restock [product]="product" (restocked)="products().reload()" /> }
                 </li>
               }
               @if (group.more) { <li class="more">and {{ group.more }} more</li> }
@@ -68,7 +73,7 @@ interface Item {
     }
     @if (unknown().length) {
       <p class="failed" role="alert">
-        Could not check {{ unknown().join(' and ') }}.
+        Could not check {{ unknownNames() }}.
         <p-button label="Check again" size="small" [text]="true" (onClick)="retry.emit()" />
       </p>
     }
@@ -84,6 +89,7 @@ export class NeedsAttentionComponent {
     { block: this.saga(), what: 'failed events' }, { block: this.orders(), what: 'stuck orders' }, { block: this.products(), what: 'the stock' }
   ]);
   protected readonly unknown = computed(() => this.sources().filter(s => s.block.failed()).map(s => s.what));
+  protected readonly unknownNames = computed(() => new Intl.ListFormat('en-GB').format(this.unknown()));
   protected readonly allClear = computed(() => this.sources().every(s => s.block.data() && !s.block.failed()));
 
   protected readonly groups = computed(() => {
@@ -98,12 +104,12 @@ export class NeedsAttentionComponent {
         link: i.orderId === null ? { path: ['/audit'], label: 'Audit trail' } : timeline(i.orderId)
       })))] : []),
       ...(stuck?.count ? [group('Pending for over 5 minutes', 'pi pi-clock', stuck.count, stuck.oldest.map(o => ({
-        id: `order-${o.id}`, text: o.userEmail ?? 'Unknown customer', detail: `${money(o.totalAmount)}, since ${dateTime(o.placedAt)}`,
+        id: `order-${o.id}`, text: o.userEmail ?? 'Unknown customer', title: o.userEmail ?? '', detail: `${money(o.totalAmount)}, since ${dateTime(o.placedAt)}`,
         link: timeline(o.id)
       })))] : []),
       ...(low.length ? [group('Low stock', 'pi pi-box', low.length, low.map(p => ({
         id: `product-${p.id}`, text: p.name, detail: p.quantity === 0 ? 'out of stock' : `${p.quantity} left`,
-        link: { path: ['/products'], label: 'Restock', aria: `Restock ${p.name}` }
+        restock: p
       })))] : [])
     ];
   });

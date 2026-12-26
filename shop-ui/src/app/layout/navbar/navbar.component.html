@@ -18,6 +18,11 @@
       </span>
     }
 
+    @if (pages().length) {
+      <button type="button" class="palette" [attr.aria-label]="'Go to an order, a product or a page, ' + shortcut" aria-keyshortcuts="Meta+K Control+K"
+              (click)="paletteOpened.emit()"><i class="pi pi-search" aria-hidden="true"></i><kbd>{{ shortcut }}</kbd></button>
+    }
+
     <p-button [text]="true" [rounded]="true" severity="secondary" [icon]="theme.dark() ? 'pi pi-sun' : 'pi pi-moon'"
               [title]="theme.dark() ? 'Switch to light mode' : 'Switch to dark mode'"
               [ariaLabel]="theme.dark() ? 'Switch to light mode' : 'Switch to dark mode'"

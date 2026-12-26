@@ -5,10 +5,8 @@ import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { Subject, firstValueFrom, timer } from 'rxjs';
 import { debounceTime, distinctUntilChanged, switchMap, take, takeUntil } from 'rxjs/operators';
-import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { DividerModule } from 'primeng/divider';
 import { PasswordModule } from 'primeng/password';
 import { MessageService } from 'primeng/api';
 
@@ -17,9 +15,10 @@ import { MessageService } from 'primeng/api';
   standalone: true,
   imports: [
     CommonModule, FormsModule, RouterLink,
-    CardModule, ButtonModule, InputTextModule,
-    DividerModule, PasswordModule
+    ButtonModule, InputTextModule,
+    PasswordModule
   ],
+  styleUrl: '../auth.scss',
   templateUrl: './register.component.html'
 })
 export class RegisterComponent implements OnDestroy {

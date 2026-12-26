@@ -1,7 +1,6 @@
 <div class="page">
-  <p-card>
-    <ng-template pTemplate="header">
-      <div class="flex flex-wrap align-items-center justify-content-between gap-2 px-4 pt-4">
+  <section class="sheet">
+      <div class="flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
         <div class="flex align-items-center gap-2">
           <a routerLink="/audit" class="no-underline text-color-secondary" aria-label="Back to the audit trail">
             <i class="pi pi-arrow-left"></i>
@@ -16,7 +15,6 @@
           <p-button type="submit" label="Open" [outlined]="true" size="small" />
         </form>
       </div>
-    </ng-template>
 
     @if (loading()) {
       <div class="flex justify-content-center p-5">
@@ -37,5 +35,5 @@
     } @else {
       <app-saga-timeline [events]="events()" />
     }
-  </p-card>
+  </section>
 </div>

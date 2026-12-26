@@ -1,7 +1,6 @@
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -17,7 +16,7 @@ import { SagaTimelineComponent } from '../../shared/saga-timeline.component';
   selector: 'app-audit-timeline',
   standalone: true,
   imports: [
-    FormsModule, RouterLink, CardModule, ButtonModule, InputTextModule, ProgressSpinnerModule, SagaTimelineComponent
+    FormsModule, RouterLink, ButtonModule, InputTextModule, ProgressSpinnerModule, SagaTimelineComponent
   ],
   templateUrl: './audit-timeline.component.html'
 })

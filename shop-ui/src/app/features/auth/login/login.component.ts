@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute, RouterModule } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { DividerModule } from 'primeng/divider';
@@ -18,9 +17,10 @@ import { environment } from '../../../../environments/environment';
   standalone: true,
   imports: [
     CommonModule, FormsModule, RouterModule,
-    CardModule, ButtonModule, InputTextModule,
+    ButtonModule, InputTextModule,
     DividerModule, PasswordModule, InputOtpModule
   ],
+  styleUrl: '../auth.scss',
   templateUrl: './login.component.html'
 })
 export class LoginComponent {
