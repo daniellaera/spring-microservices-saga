@@ -13,8 +13,8 @@ class OrderTotalsTest {
         // 10 placed: 5 confirmed, 1 cancelled, 4 pending. 5 / 6 = 0.8333, 100 / 5 = 20
         OrderTotals totals = new OrderTotals(10, 5, 1, 4, new BigDecimal("100.00"), 0);
 
-        assertThat(totals.confirmationRate()).isEqualTo("0.8333");
-        assertThat(totals.averageOrderValue()).isEqualTo("20.00");
+        assertThat(totals.confirmationRate()).isEqualTo("0.8333333333");
+        assertThat(totals.averageOrderValue()).isEqualTo("20.0000000000");
     }
 
     @Test

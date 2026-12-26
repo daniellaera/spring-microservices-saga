@@ -12,15 +12,18 @@ import java.math.RoundingMode;
 public record OrderTotals(long placed, long confirmed, long cancelled, long pending, BigDecimal revenue,
                           long confirmedWithoutAmount) {
 
+    // enough for a reader to round once: a change between two figures rounded here would be rounded twice
+    private static final int DIGITS = 10;
+
     /** CONFIRMED / (CONFIRMED + CANCELLED), from 0 to 1; null while no order has a final status. */
     public BigDecimal confirmationRate() {
         long finished = confirmed + cancelled;
         return finished == 0 ? null
-                : BigDecimal.valueOf(confirmed).divide(BigDecimal.valueOf(finished), 4, RoundingMode.HALF_UP);
+                : BigDecimal.valueOf(confirmed).divide(BigDecimal.valueOf(finished), DIGITS, RoundingMode.HALF_UP);
     }
 
     /** Revenue / CONFIRMED orders; null without a CONFIRMED order. */
     public BigDecimal averageOrderValue() {
-        return confirmed == 0 ? null : revenue.divide(BigDecimal.valueOf(confirmed), 2, RoundingMode.HALF_UP);
+        return confirmed == 0 ? null : revenue.divide(BigDecimal.valueOf(confirmed), DIGITS, RoundingMode.HALF_UP);
     }
 }

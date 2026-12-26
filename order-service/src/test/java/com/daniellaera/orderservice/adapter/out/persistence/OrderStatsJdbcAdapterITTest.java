@@ -63,8 +63,8 @@ class OrderStatsJdbcAdapterITTest {
         // revenue 100 + 250.50 + 90.30
         assertThat(totals).isEqualTo(new OrderTotals(6, 4, 1, 1, new BigDecimal("440.80"), 1));
         // 4 of the 5 finished; 440.80 / 4
-        assertThat(totals.confirmationRate()).isEqualTo("0.8000");
-        assertThat(totals.averageOrderValue()).isEqualTo("110.20");
+        assertThat(totals.confirmationRate()).isEqualByComparingTo("0.8");
+        assertThat(totals.averageOrderValue()).isEqualByComparingTo("110.20");
     }
 
     @Test
