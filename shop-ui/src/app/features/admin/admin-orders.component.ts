@@ -11,6 +11,7 @@ import { OrderDto, OrderService, PagedResponse } from '../../core/services/order
 import { OrderStreamEvent, OrderStreamService } from '../../core/services/order-stream.service';
 import { Block } from '../../shared/block';
 import { ChoiceComponent } from '../../shared/choice.component';
+import { withStatus } from '../../shared/ended-orders';
 import { count, placedAt } from '../../shared/format';
 import { DateTimePipe, MoneyPipe } from '../../shared/format.pipes';
 import { OrderStatusComponent } from '../../shared/order-status.component';
@@ -49,6 +50,12 @@ export class AdminOrdersComponent {
   protected readonly searchInput$ = new Subject<string>();
   private reload$ = new Subject<void>();
   private rows = viewChild<ElementRef<HTMLElement>>('rows');
+  private searchBox = viewChild<ElementRef<HTMLInputElement>>('searchBox');
+  /** the search this box asked for: when it comes back through the URL, more may have been typed */
+  private asked: string | null = null;
+  private stream = inject(OrderStreamService);
+  private askedWhileLive = false;
+  private ended = new Map<number, string>();
 
   protected readonly statuses = [
     { value: '', label: 'All' }, { value: 'CONFIRMED', label: 'Confirmed' },
@@ -73,24 +80,36 @@ export class AdminOrdersComponent {
   protected readonly placedAt = placedAt;
 
   constructor() {
-    const stream = inject(OrderStreamService);
     effect(() => {
       this.request();
       untracked(() => this.load());
     });
     this.searchInput$.pipe(debounceTime(300), takeUntilDestroyed())
-      .subscribe(q => this.changed.emit({ q: q.trim(), page: 0 }));
+      .subscribe(q => this.changed.emit({ q: this.asked = q.trim(), page: 0 }));
+    effect(() => {
+      const { q } = this.view();
+      const box = this.searchBox()?.nativeElement;
+      if (!box || q === this.asked) return;
+      this.asked = null;
+      box.value = q;
+    });
     this.reload$.pipe(auditTime(400), takeUntilDestroyed()).subscribe(() => this.load());
-    stream.events.pipe(takeUntilDestroyed()).subscribe(event => this.receive(event));
-    stream.recovered.pipe(takeUntilDestroyed()).subscribe(() => this.load());
+    this.stream.events.pipe(takeUntilDestroyed()).subscribe(event => this.receive(event));
+    this.stream.recovered.pipe(takeUntilDestroyed()).subscribe(() => this.load());
+    // the first list was asked for before the stream was there: an order may have ended in between
+    effect(() => {
+      const pending = this.orders.data()?.content.some(order => order.status === 'PENDING');
+      if (pending && this.stream.state() === 'live' && !this.askedWhileLive) untracked(() => this.load());
+    });
   }
 
   protected load(): void {
     if (this.showsNewest()) this.waiting.set(new Set());
+    this.askedWhileLive = this.stream.state() === 'live';
     this.orders.load(this.service.getAllOrders(this.view().page, PAGE_SIZE, orderFilter(this.view(), new Date())).pipe(
       map(page => {
         if (!Array.isArray(page?.content)) throw new Error('unexpected answer');
-        return page;
+        return { ...page, content: page.content.map(order => withStatus(order, this.ended)) };
       })
     ));
   }
@@ -102,9 +121,8 @@ export class AdminOrdersComponent {
 
   private receive(event: OrderStreamEvent): void {
     if (event.name === 'order-status-changed') {
-      this.orders.data.update(page => page && {
-        ...page, content: page.content.map(o => o.id === event.orderId ? { ...o, status: event.status } : o)
-      });
+      this.ended.set(event.orderId, event.status);
+      this.orders.data.update(page => page && { ...page, content: page.content.map(o => withStatus(o, this.ended)) });
     } else if (event.name === 'order-placed') {
       if (this.showsNewest() && !this.isBeingRead()) {
         this.fresh.update(ids => new Set(ids).add(event.orderId));

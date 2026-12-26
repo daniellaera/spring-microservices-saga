@@ -67,6 +67,7 @@ describe('OrderStreamService', () => {
     service.stop();
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -135,6 +136,42 @@ describe('OrderStreamService', () => {
     await pass(12_000);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(service.state()).toBe('live');
+  });
+
+  const look = (state: 'visible' | 'hidden') => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  it('a tab that stays hidden gives its connection back, and catches up when it is looked at again', async () => {
+    let recovered = 0;
+    service.recovered.subscribe(() => recovered++);
+    service.start(ADMIN_STREAM);
+    await pass(0);
+    const signal = vi.mocked(fetch).mock.calls[0][1]!.signal!;
+    // a short look at another tab changes nothing
+    look('hidden');
+    await pass(50_000);
+    look('visible');
+    connections[0].send(':heartbeat\n\n');
+    await pass(20_000);
+    expect(signal.aborted).toBe(false);
+
+    look('hidden');
+    connections[0].send(':heartbeat\n\n');
+    await pass(60_000);
+    expect(signal.aborted).toBe(true);
+    await pass(600_000);
+    window.dispatchEvent(new Event('online'));
+    await pass(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(recovered).toBe(0);
+
+    look('visible');
+    await pass(0);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(service.state()).toBe('live');
+    expect(recovered).toBe(1);
   });
 
   it('does not reconnect once stopped', async () => {

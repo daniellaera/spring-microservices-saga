@@ -2,7 +2,7 @@ import { Injectable, NgZone, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import type { StripeElements, StripePaymentElement } from '@stripe/stripe-js';
 import { MessageService } from 'primeng/api';
-import { Subject, take } from 'rxjs';
+import { Subject, Subscription, take } from 'rxjs';
 import { CartService } from './cart.service';
 import { OrderDto, OrderItemInput, OrderService } from './order.service';
 import { PaymentIntentResponse, PaymentService } from './payment.service';
@@ -38,6 +38,7 @@ export class CheckoutService {
 
   readonly placed = new Subject<OrderDto>();
 
+  private setup: Subscription | null = null;
   private elements: StripeElements | null = null;
   private card: StripePaymentElement | null = null;
   // One PaymentIntent per purchase: a retry of the same purchase (after Cancel or an error) reuses its
@@ -56,7 +57,7 @@ export class CheckoutService {
 
     this.starting.set(true);
     const amountInCents = Math.round(totalOf(items) * 100);
-    this.payments.createPaymentIntent(amountInCents, 'eur', items.map(i => i.productName).join(', '))
+    this.setup = this.payments.createPaymentIntent(amountInCents, 'eur', items.map(i => i.productName).join(', '))
       .pipe(take(1)).subscribe({
         next: intent => {
           this.starting.set(false);
@@ -131,6 +132,8 @@ export class CheckoutService {
       if (!stripe) {
         throw new Error('Stripe.js is not available');
       }
+      // cancelled, or signed out, in the meantime: nothing may be charged any more
+      if (this.purchase() !== purchase) return;
       const { error, paymentIntent } = await stripe.confirmPayment({
         elements: this.elements,
         confirmParams: { return_url: window.location.href },
@@ -197,6 +200,15 @@ export class CheckoutService {
     this.paying.set(false);
     this.paymentError.set(null);
     this.destroyCard();
+  }
+
+  /** The session has ended: a payment now would have no order, and its intent belongs to the customer who left. */
+  reset(): void {
+    this.setup?.unsubscribe();
+    this.starting.set(false);
+    this.startError.set(null);
+    this.openIntent = null;
+    this.close();
   }
 
   private destroyCard(): void {

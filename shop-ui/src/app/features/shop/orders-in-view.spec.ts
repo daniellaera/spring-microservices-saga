@@ -1,5 +1,6 @@
 import { OrderDto } from '../../core/services/order.service';
-import { follow, productsOf, withStatus } from './orders-in-view';
+import { withStatus } from '../../shared/ended-orders';
+import { follow, productsOf } from './orders-in-view';
 
 const order = (id: number, status = 'PENDING', items: Partial<OrderDto['items'][0]>[] = []): OrderDto =>
   ({ id, status, productName: 'iPad Pro', quantity: 2, items } as OrderDto);

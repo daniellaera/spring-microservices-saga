@@ -10,11 +10,12 @@ import { OrderDto, OrderService, PagedResponse } from '../../core/services/order
 import { ProductDto, ProductService } from '../../core/services/product.service';
 import { handleHttpError } from '../../core/utils/error-handler.util';
 import { Block } from '../../shared/block';
+import { withStatus } from '../../shared/ended-orders';
 import { OrderDetailsComponent } from '../../shared/order-details.component';
 import { PanelComponent } from '../../shared/panel.component';
 import { CurrentOrderComponent } from './current-order.component';
 import { MyOrdersComponent } from './my-orders.component';
-import { follow, withStatus } from './orders-in-view';
+import { follow } from './orders-in-view';
 import { ProductCardComponent } from './product-card.component';
 
 const PAGE_SIZE = 10;
@@ -38,6 +39,8 @@ export class ShopComponent {
   protected readonly products = new Block<ProductDto[]>();
   protected readonly orders = new Block<PagedResponse<OrderDto>>();
   private page = 0;
+  private stream = inject(OrderStreamService);
+  private askedWhileLive = false;
 
   // what can be bought comes first
   protected readonly catalog = computed(() =>
@@ -76,20 +79,27 @@ export class ShopComponent {
       // it is followed at the top of the page
       window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
-    const stream = inject(OrderStreamService);
-    stream.events.pipe(takeUntilDestroyed()).subscribe(event => this.end(event.orderId, event.status));
+    this.stream.events.pipe(takeUntilDestroyed()).subscribe(event => this.end(event.orderId, event.status));
     inject(OrderTracker).settled.pipe(takeUntilDestroyed()).subscribe(order => this.end(order.id, order.status));
-    stream.recovered.pipe(takeUntilDestroyed()).subscribe(() => {
-      this.loadProducts();
-      this.loadOrders(this.page);
-      // an order that ended meanwhile may be on another page of the list
-      this.current().filter(order => order.status === 'PENDING').forEach(({ id }) =>
-        this.orderService.getOrderById(id).pipe(take(1)).subscribe({ next: o => this.end(o.id, o.status), error: () => {} }));
+    this.stream.recovered.pipe(takeUntilDestroyed()).subscribe(() => this.catchUp());
+    // the first list was asked for before the stream was there: an order may have ended in between
+    effect(() => {
+      const pending = this.current().some(order => order.status === 'PENDING');
+      if (pending && this.stream.state() === 'live' && !this.askedWhileLive) untracked(() => this.catchUp());
     });
+  }
+
+  private catchUp(): void {
+    this.loadProducts();
+    this.loadOrders(this.page);
+    // an order that ended meanwhile may be on another page of the list
+    this.current().filter(order => order.status === 'PENDING').forEach(({ id }) =>
+      this.orderService.getOrderById(id).pipe(take(1)).subscribe({ next: o => this.end(o.id, o.status), error: () => {} }));
   }
 
   protected loadOrders(page = 0): void {
     this.page = page;
+    this.askedWhileLive = this.stream.state() === 'live';
     this.orders.load(this.orderService.getMyOrders(page, PAGE_SIZE));
   }
 

@@ -25,10 +25,14 @@ const STABLE_AFTER_MS = 5000;
 const OFFLINE_AFTER_MS = 15_000;
 // the server sends a comment every 25 s: with nothing for this long, the connection is dead though it looks open
 const SILENT_AFTER_MS = 60_000;
+// over HTTP/1.1 a browser opens about six connections to a host, for all its tabs together: a tab nobody has looked at
+// for this long gives its connection back, or the seventh tab would wait forever
+const RELEASE_HIDDEN_AFTER_MS = 60_000;
 
 /**
  * The live connection to order-service, one for the whole app. It reconnects by itself, waiting longer each time,
  * with a fresh token when the old one has expired (fetch does not go through the interceptor that refreshes).
+ * A hidden tab lets go of it, and catches up when it is looked at again.
  */
 @Injectable({ providedIn: 'root' })
 export class OrderStreamService {
@@ -47,12 +51,24 @@ export class OrderStreamService {
   private attempt: AbortController | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
   private silence: ReturnType<typeof setTimeout> | null = null;
+  private hidden: ReturnType<typeof setTimeout> | null = null;
+  private released = false;
   private failures = 0;
 
   constructor() {
     window.addEventListener('online', () => this.reconnectNow());
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && this.lostAt()) this.reconnectNow();
+      if (document.visibilityState === 'hidden') {
+        this.releaseSoon();
+        return;
+      }
+      this.keep();
+      if (this.released) {
+        this.released = false;
+        this.connect();
+      } else if (this.lostAt()) {
+        this.reconnectNow();
+      }
     });
   }
 
@@ -61,16 +77,40 @@ export class OrderStreamService {
     this.stop();
     this.path = path;
     this.connect();
+    if (document.visibilityState === 'hidden') this.releaseSoon();
   }
 
   stop(): void {
     this.path = null;
     this.failures = 0;
+    this.released = false;
+    this.keep();
     this.clearTimers();
     this.attempt?.abort();
     this.attempt = null;
     this.state.set('connecting');
     this.lostAt.set(null);
+  }
+
+  private releaseSoon(): void {
+    this.hidden ??= setTimeout(() => {
+      this.hidden = null;
+      if (!this.path) return;
+      this.released = true;
+      this.clearTimers();
+      const attempt = this.attempt;
+      this.attempt = null;
+      attempt?.abort();
+      this.zone.run(() => {
+        this.state.set('reconnecting');
+        this.lostAt.update(since => since ?? new Date());
+      });
+    }, RELEASE_HIDDEN_AFTER_MS);
+  }
+
+  private keep(): void {
+    if (this.hidden) clearTimeout(this.hidden);
+    this.hidden = null;
   }
 
   private reconnectNow(): void {

@@ -69,7 +69,7 @@ export class App {
       if (this.isCustomer()) {
         untracked(() => this.openShop());
       } else if (!this.auth.isLoggedIn()) {
-        untracked(() => this.stream.stop());
+        untracked(() => this.closeShop());
       }
     });
   }
@@ -79,6 +79,14 @@ export class App {
     if (!this.isAdmin()) return;
     event.preventDefault();
     this.palette.set(true);
+  }
+
+  // the dialogs are the shell's: they do not go away with the page of the session that has ended
+  private closeShop(): void {
+    this.stream.stop();
+    this.checkout.reset();
+    this.cart.reset();
+    this.palette.set(false);
   }
 
   private openShop(): void {

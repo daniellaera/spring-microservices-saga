@@ -16,9 +16,3 @@ export function follow(followed: OrderDto[], seen: OrderDto[], dismissed: Readon
   const added = seen.filter(order => order.status === 'PENDING' && !known.has(order.id) && !dismissed.has(order.id));
   return added.length ? [...added, ...followed].sort((a, b) => b.id - a.id) : followed;
 }
-
-/** A status that has ended never becomes pending again: an answer that left the server before the event did is late. */
-export function withStatus(order: OrderDto, ended: ReadonlyMap<number, string>): OrderDto {
-  const status = ended.get(order.id);
-  return status && status !== order.status ? { ...order, status } : order;
-}

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { auditTime, filter, interval, map, merge } from 'rxjs';
+import { auditTime, filter, interval, map, merge, switchMap, take, timer } from 'rxjs';
 import { DashboardService, OrderStats, SagaStats } from '../../core/services/dashboard.service';
 import { ADMIN_STREAM, OrderStreamEvent, OrderStreamService } from '../../core/services/order-stream.service';
 import { ProductDto, ProductService } from '../../core/services/product.service';
@@ -99,6 +99,10 @@ export class AdminDashboardComponent implements OnDestroy {
 
     this.stream.start(ADMIN_STREAM);
     this.stream.events.pipe(takeUntilDestroyed()).subscribe(event => this.receive(event));
+    // at once for its status, and again when the audit trail has stored the event behind it
+    this.stream.events.pipe(
+      filter(event => event.orderId === this.view().order), switchMap(() => timer(0, SETTLE_MS).pipe(take(2))), takeUntilDestroyed()
+    ).subscribe(() => this.orderVersion.update(v => v + 1));
     merge(
       this.stream.events.pipe(auditTime(SETTLE_MS)),
       this.stream.recovered,
@@ -123,7 +127,6 @@ export class AdminDashboardComponent implements OnDestroy {
   private receive(event: OrderStreamEvent): void {
     const step = event.name === 'order-placed' ? 'placed' : STEP_OF_STATUS[event.status];
     if (step) this.pulse.set({ step });
-    if (event.orderId === this.view().order) this.orderVersion.update(v => v + 1);
   }
 
   protected change(change: Partial<View>): void {

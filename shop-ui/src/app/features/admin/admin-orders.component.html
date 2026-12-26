@@ -8,7 +8,7 @@
   <div class="filters" role="search" aria-label="Orders">
     <input pInputText type="search" class="search" placeholder="Order id, customer or product"
            aria-label="Search by order id, customer or product" maxlength="100"
-           [value]="view().q" (input)="searchInput$.next($any($event.target).value)" />
+           #searchBox (input)="searchInput$.next($any($event.target).value)" />
     <app-choice label="Status" [options]="statuses" [value]="view().status ?? ''"
                 (changed)="changed.emit({ status: $any($event || null), page: 0 })" />
     <span class="dates">

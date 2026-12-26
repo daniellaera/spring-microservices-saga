@@ -52,11 +52,11 @@ export class AuthService {
     private router: Router,
     private http: HttpClient
   ) {
-    if (this.loggedIn() && this.isTokenExpired()) {
-      this.logout();
-    } else if (this.loggedIn()) {
-      this.startSessionTimer();
+    if (this.loggedIn()) {
       this.displayName.set(this.emailSignal()?.split('@')[0] ?? '');
+      // an expired access token is refreshed, as on an open page: signing out here signed out the other tabs too.
+      // Later, because the interceptor of that request injects this service.
+      queueMicrotask(() => this.loggedIn() && this.startSessionTimer());
     }
   }
 
