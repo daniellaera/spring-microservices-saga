@@ -5,10 +5,18 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <title>Online Shop</title>
+  <!-- The saved theme, before the first paint: the styles and the app come later, and dark mode flashed white.
+       The two colours are surface.50 and surface.950 of src/app/theme.ts. -->
+  <style>
+    html { background: #f4f6f7; }
+    html.my-app-dark { background: #0f1317; color-scheme: dark; }
+  </style>
+  <script>
+    try {
+      if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('my-app-dark');
+    } catch (e) { /* storage blocked: the light theme */ }
+  </script>
 </head>
 <body>
   <app-root></app-root>

@@ -1,50 +1,36 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from '../services/auth.service';
 
+// a 401 from these is their answer, not an expired token
+const WITHOUT_RETRY = ['/auth/login', '/auth/verify-otp', '/auth/refresh', '/auth/logout'];
+
+const withToken = (req: HttpRequest<unknown>, token: string | null) =>
+  token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+
+/** Adds the token. After a 401 it refreshes once, together with every other request that got one, and tries again. */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const token = localStorage.getItem('token');
-  const router = inject(Router);
-  const authService = inject(AuthService);
+  const auth = inject(AuthService);
+  const usedToken = auth.getToken();
 
-  let authReq = req;
-  if (token) {
-    authReq = req.clone({
-      setHeaders: { Authorization: 'Bearer ' + token }
-    });
-  }
-
-  return next(authReq).pipe(
+  return next(withToken(req, usedToken)).pipe(
     catchError((error: HttpErrorResponse) => {
-      const isAuthEndpoint =
-        req.url.includes('/auth/login') || req.url.includes('/auth/refresh');
-
-      if (error.status === 401 && !isAuthEndpoint && !authService.isRefreshing()) {
-        authService.isRefreshing.set(true);
-
-        return authService.refresh().pipe(
-          switchMap((response) => {
-            authService.isRefreshing.set(false);
-            const retryReq = req.clone({
-              setHeaders: { Authorization: `Bearer ${response.token}` }
-            });
-            return next(retryReq);
-          }),
-          catchError((refreshError) => {
-            authService.isRefreshing.set(false);
-            authService.logout();
-            router.navigate(['/login']);
-            return throwError(() => refreshError);
-          })
-        );
+      if (error.status !== 401 || WITHOUT_RETRY.some(path => req.url.includes(path))) {
+        return throwError(() => error);
       }
-
-      if (error.status === 401 && !req.url.includes('/auth/login')) {
-        authService.logout();
+      // refreshed while this request was on its way
+      const current = auth.getToken();
+      if (current && current !== usedToken) {
+        return next(withToken(req, current));
       }
-      return throwError(() => error);
+      return auth.refresh().pipe(
+        catchError(refreshError => {
+          auth.refreshFailed(refreshError);
+          return throwError(() => refreshError);
+        }),
+        switchMap(({ token }) => next(withToken(req, token)))
+      );
     })
   );
 };

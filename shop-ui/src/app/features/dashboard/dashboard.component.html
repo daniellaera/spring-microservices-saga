@@ -1,6 +1,4 @@
-<p-toast />
-
-<div class="p-4" style="max-width:1300px; margin:0 auto">
+<div class="page">
 
   <!-- Welcome header -->
   <div class="flex align-items-center justify-content-between mb-4">
@@ -97,16 +95,14 @@
                   }
                 </td>
                 <td class="text-center hidden md:table-cell">{{ order.quantity }}</td>
-                <td class="font-semibold">
-                  {{ order.totalAmount | number:'1.2-2' }} €
+                <td class="font-semibold num">
+                  {{ order.totalAmount | money }}
                 </td>
                 <td>
-                  <p-tag
-                    [value]="order.status"
-                    [severity]="getStatusSeverity(order.status)" />
+                  <app-order-status [status]="order.status" />
                 </td>
                 <td class="text-sm text-color-secondary hidden lg:table-cell">
-                  {{ order.createdAt | date:'dd MMM, HH:mm' }}
+                  {{ placedAt(order) | dateTime }}
                 </td>
               </tr>
             </ng-template>
@@ -126,7 +122,7 @@
           @if (totalPages > 1) {
             <div class="flex align-items-center flex-wrap gap-2
                         justify-content-between px-3 py-3"
-                 style="border-top:1px solid var(--surface-border)">
+                 style="border-top:1px solid var(--shop-line)">
               <span class="text-sm text-color-secondary">
                 Page {{ currentPage + 1 }} of {{ totalPages }}
               </span>
@@ -180,8 +176,8 @@
                 <ng-template pTemplate="option" let-p>
                   <div class="flex justify-content-between w-full gap-3">
                     <span>{{ p.name }}</span>
-                    <span [style.color]="p.quantity <= 10 ? '#f59e0b' : '#22c55e'" class="text-sm">
-                          {{ p.price | number:'1.2-2' }} €
+                    <span class="num text-color-secondary">
+                          {{ p.price | money }}
                           ({{ p.quantity }} left)
                     </span>
                   </div>
@@ -201,16 +197,16 @@
                 styleClass="w-full"
                 inputStyleClass="w-full" />
               @if (exceedsStock()) {
-                <small class="text-red-500" role="alert" data-testid="stock-limit">
+                <small class="field-error" role="alert" data-testid="stock-limit">
                   Only {{ selectedProduct()!.quantity }} left
                 </small>
               }
             </div>
 
-            <div class="surface-50 border-round p-3 text-sm">
+            <div class="inset">
               Estimated total:
               <strong class="text-primary text-lg">
-                {{ estimatedTotal() }} €
+                {{ estimatedTotal() | money }}
               </strong>
             </div>
 
@@ -227,14 +223,14 @@
                 label="Buy now"
                 icon="pi pi-bolt"
                 styleClass="flex-1"
-                [loading]="orderLoading"
+                [loading]="checkout.starting()"
                 [disabled]="!canOrder()"
-                (onClick)="openPaymentDialog()" />
+                (onClick)="buyNow()" />
             </div>
 
-            @if (checkoutError) {
-              <small class="text-red-500" role="alert" data-testid="checkout-error">
-                {{ checkoutError }}
+            @if (checkout.startError(); as error) {
+              <small class="field-error" role="alert" data-testid="checkout-error">
+                {{ error.message }}
               </small>
             }
 
@@ -245,162 +241,5 @@
 
   </div>
 
-  <div class="text-xs text-color-secondary text-right mt-4"
-       style="opacity:0.5">
-    v{{ environment.version }} — build {{ environment.buildNumber }}
-  </div>
 </div>
 
-<p-dialog
-  header="Complete your payment"
-  [(visible)]="showPaymentDialog"
-  [modal]="true"
-  [closable]="false"
-  [style]="{width: 'min(480px, 95vw)'}"
-  (onShow)="onPaymentDialogShown()">
-
-  <div class="flex flex-column gap-4 pt-2">
-
-    @if (currentPaymentIntent) {
-      <div class="surface-50 border-round p-3">
-        @if (isCartCheckout) {
-          @for (item of checkoutItems; track item.productName) {
-            <div class="flex justify-content-between text-sm mb-1">
-              <span>{{ item.quantity }} × {{ item.productName }}</span>
-              <span>{{ (item.quantity * item.price) | number:'1.2-2' }} €</span>
-            </div>
-          }
-          <div class="font-semibold text-lg mt-2 pt-2 border-top-1 surface-border">
-            Total: {{ checkoutTotal | number:'1.2-2' }} €
-          </div>
-        } @else {
-          @for (item of checkoutItems; track item.productName) {
-            <div class="font-semibold text-lg">{{ item.productName }}</div>
-            <div class="text-color-secondary text-sm mt-1">
-              {{ item.quantity }} × {{ item.price | number:'1.2-2' }} € = {{ checkoutTotal.toFixed(2) }} €
-            </div>
-          }
-        }
-      </div>
-    }
-
-    <div id="stripe-payment-element" style="min-height:200px"></div>
-
-    @if (paymentError) {
-      <div class="flex align-items-center justify-content-between gap-2 p-2 border-round surface-50 text-red-500 text-sm"
-           role="alert" data-testid="payment-error">
-        <span>{{ paymentError }}</span>
-        @if (!cardReady) {
-          <p-button label="Retry" icon="pi pi-refresh" [text]="true" size="small" (onClick)="retryStripeCard()" />
-        }
-      </div>
-    }
-
-    <div class="text-xs text-color-secondary text-center">
-      <i class="pi pi-lock mr-1"></i>
-      Secured by Stripe — test card: 4242 4242 4242 4242
-    </div>
-
-  </div>
-
-  <ng-template pTemplate="footer">
-    <p-button
-      label="Cancel"
-      [text]="true"
-      severity="secondary"
-      (onClick)="cancelPayment()" />
-    <p-button
-      label="Pay now"
-      icon="pi pi-credit-card"
-      [loading]="paymentLoading"
-      [disabled]="!cardReady"
-      (onClick)="confirmStripePayment()" />
-  </ng-template>
-</p-dialog>
-
-<p-drawer
-  [visible]="cartService.cartVisible()"
-  (visibleChange)="cartService.cartVisible.set($event)"
-  header="Your Cart"
-  position="right"
-  [style]="{width: 'min(400px, 100vw)'}">
-
-  @if (cartService.cart() && cartService.cart()!.items.length > 0) {
-    <div class="flex flex-column gap-3">
-
-      <!-- TTL indicator -->
-      <div class="surface-50 border-round p-2 text-sm
-                  text-color-secondary flex align-items-center gap-2">
-        <i class="pi pi-clock"></i>
-        Cart expires in: <strong>{{ cartService.cart()!.expiresIn }}</strong>
-      </div>
-
-      <!-- Cart items -->
-      @for (item of cartService.cart()!.items; track item.productName) {
-        <div class="flex align-items-center justify-content-between
-                    surface-50 border-round p-3">
-          <div class="flex flex-column gap-1">
-            <span class="font-medium">{{ item.productName }}</span>
-            <span class="text-sm text-color-secondary">
-              {{ item.price | number:'1.2-2' }} € each
-            </span>
-          </div>
-          <div class="flex align-items-center gap-2">
-            <p-button
-              icon="pi pi-minus"
-              [text]="true"
-              ariaLabel="Decrease quantity"
-              (onClick)="updateCartQuantity(item.productName, item.quantity - 1)" />
-            <span class="font-bold w-2rem text-center">
-              {{ item.quantity }}
-            </span>
-            <p-button
-              icon="pi pi-plus"
-              [text]="true"
-              ariaLabel="Increase quantity"
-              (onClick)="updateCartQuantity(item.productName, item.quantity + 1)" />
-            <p-button
-              icon="pi pi-trash"
-              [text]="true"
-              severity="danger"
-              ariaLabel="Remove item from cart"
-              (onClick)="removeFromCart(item.productName)" />
-          </div>
-        </div>
-      }
-
-      <!-- Total -->
-      <div class="flex justify-content-between align-items-center
-                  font-bold text-lg p-2"
-           style="border-top:1px solid var(--surface-border)">
-        <span>Total</span>
-        <span class="text-primary">
-          {{ cartService.cart()!.total | number:'1.2-2' }} €
-        </span>
-      </div>
-
-      <!-- Actions -->
-      <div class="flex gap-2">
-        <p-button
-          label="Clear cart"
-          icon="pi pi-trash"
-          severity="danger"
-          [text]="true"
-          styleClass="w-full"
-          (onClick)="clearCart()" />
-        <p-button
-          label="Checkout"
-          icon="pi pi-credit-card"
-          styleClass="w-full"
-          (onClick)="checkoutCart()" />
-      </div>
-    </div>
-  } @else {
-    <div class="flex flex-column align-items-center
-                justify-content-center h-full gap-3
-                text-color-secondary">
-      <i class="pi pi-shopping-cart text-5xl"></i>
-      <p class="text-lg">Your cart is empty</p>
-    </div>
-  }
-</p-drawer>

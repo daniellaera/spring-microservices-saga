@@ -1,0 +1,39 @@
+// What templates and component styles may use: no other colour, and no raw hex. The values are PrimeNG's own tokens,
+// which src/app/theme.ts sets for the light and the dark theme.
+:root {
+  --shop-ground: var(--p-surface-50);
+  --shop-panel: var(--p-content-background);
+  --shop-inset: var(--p-surface-50);
+  --shop-line: var(--p-content-border-color);
+  --shop-line-strong: var(--p-form-field-border-color);
+  --shop-text: var(--p-text-color);
+  --shop-muted: var(--p-text-muted-color);
+
+  --shop-accent: var(--p-primary-color);
+  --shop-accent-soft: var(--p-highlight-background);
+  --shop-on-accent: var(--p-primary-contrast-color);
+
+  --shop-good: var(--p-status-good-color);
+  --shop-good-soft: var(--p-status-good-background);
+  --shop-good-mark: var(--p-status-good-mark);
+  --shop-warn: var(--p-status-warn-color);
+  --shop-warn-soft: var(--p-status-warn-background);
+  --shop-warn-mark: var(--p-status-warn-mark);
+  --shop-bad: var(--p-status-bad-color);
+  --shop-bad-soft: var(--p-status-bad-background);
+  --shop-bad-mark: var(--p-status-bad-mark);
+
+  --shop-space-1: 0.25rem;
+  --shop-space-2: 0.5rem;
+  --shop-space-3: 0.75rem;
+  --shop-space-4: 1rem;
+  --shop-space-5: 1.5rem;
+  --shop-space-6: 2.5rem;
+  --shop-radius: 4px;
+  --shop-page: 1320px;
+}
+
+.my-app-dark {
+  --shop-ground: var(--p-surface-950);
+  --shop-inset: var(--p-surface-800);
+}

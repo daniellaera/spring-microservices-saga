@@ -1,4 +1,3 @@
-<p-toast />
 <div class="min-h-screen surface-ground flex align-items-center
             justify-content-center px-3">
   <div style="width:100%; max-width:400px">
@@ -26,11 +25,11 @@
               <i class="pi pi-spin pi-spinner absolute"
                  style="right:10px; top:50%;
                         transform:translateY(-50%);
-                        color:var(--text-color-secondary)"></i>
+                        color:var(--shop-muted)"></i>
             }
           </div>
           @if (emailTaken) {
-            <small class="text-red-500">
+            <small class="field-error">
               <i class="pi pi-times-circle mr-1"></i>
               This email is already registered.
               <a routerLink="/login"
@@ -38,7 +37,7 @@
             </small>
           }
           @if (emailError) {
-            <small class="text-red-500">{{ emailError }}</small>
+            <small class="field-error">{{ emailError }}</small>
           }
         </div>
         <div class="flex flex-column gap-2">
@@ -61,7 +60,7 @@
             placeholder="••••••••"
             (keyup.enter)="register()" />
           @if (passwordError) {
-            <small class="text-red-500">{{ passwordError }}</small>
+            <small class="field-error">{{ passwordError }}</small>
           }
         </div>
         <p-button

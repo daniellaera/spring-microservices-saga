@@ -1,5 +1,3 @@
-<p-toast />
-
 <div class="p-4" style="max-width:1000px; margin:0 auto">
 
   <div class="flex align-items-center justify-content-between mb-4">
@@ -51,8 +49,8 @@
           <tr>
             <td class="font-medium">{{ p.name }}</td>
             <td>
-              <span [class]="p.quantity === 0 ? 'text-red-500 font-bold' :
-                             p.quantity <= 10 ? 'text-orange-500 font-semibold' : ''">
+              <span [class]="p.quantity === 0 ? 'field-error font-bold' :
+                             p.quantity <= 10 ? 'stock-low font-semibold' : ''">
                 {{ p.quantity }}
               </span>
             </td>
@@ -116,7 +114,7 @@
         [class.ng-invalid]="nameError"
         [class.ng-dirty]="nameError" />
       @if (nameError) {
-        <small class="text-red-500">{{ nameError }}</small>
+        <small class="field-error">{{ nameError }}</small>
       }
     </div>
     <div class="flex flex-column sm:flex-row gap-3">
@@ -163,9 +161,9 @@
       <div class="text-color-secondary text-sm mt-1">
         Current stock:
         <strong [class]="selectedProductForRestock?.quantity === 0 ?
-          'text-red-500' :
+          'field-error' :
           selectedProductForRestock?.quantity! <= 10 ?
-          'text-orange-500' : 'text-green-500'">
+          'stock-low' : 'stock-ok'">
           {{ selectedProductForRestock?.quantity }} units
         </strong>
       </div>

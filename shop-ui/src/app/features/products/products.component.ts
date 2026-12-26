@@ -9,7 +9,6 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { CardModule } from 'primeng/card';
-import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
 import { TagModule } from 'primeng/tag';
 import { SkeletonModule } from 'primeng/skeleton';
@@ -23,11 +22,10 @@ import { handleHttpError } from '../../core/utils/error-handler.util';
   imports: [
     CommonModule, FormsModule,
     TableModule, ButtonModule, InputTextModule,
-    InputNumberModule, CardModule, ToastModule,
+    InputNumberModule, CardModule,
     DialogModule, TagModule, SkeletonModule,
     RouterModule
   ],
-  providers: [MessageService],
   templateUrl: './products.component.html'
 })
 export class ProductsComponent implements OnInit, OnDestroy {

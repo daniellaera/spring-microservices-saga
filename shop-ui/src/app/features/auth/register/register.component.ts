@@ -8,7 +8,6 @@ import { debounceTime, distinctUntilChanged, switchMap, take, takeUntil } from '
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { DividerModule } from 'primeng/divider';
 import { PasswordModule } from 'primeng/password';
 import { MessageService } from 'primeng/api';
@@ -19,9 +18,8 @@ import { MessageService } from 'primeng/api';
   imports: [
     CommonModule, FormsModule, RouterLink,
     CardModule, ButtonModule, InputTextModule,
-    ToastModule, DividerModule, PasswordModule
+    DividerModule, PasswordModule
   ],
-  providers: [MessageService],
   templateUrl: './register.component.html'
 })
 export class RegisterComponent implements OnDestroy {

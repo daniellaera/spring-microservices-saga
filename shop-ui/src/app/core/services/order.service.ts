@@ -18,7 +18,9 @@ export interface OrderDto {
   totalAmount: number;
   status: string;
   userEmail: string;
+  // UTC without an offset (as the API has always sent it); placedAt is the same instant with its Z
   createdAt: string;
+  placedAt?: string;
   paymentIntentId?: string;
   items: OrderItemDto[];
 }

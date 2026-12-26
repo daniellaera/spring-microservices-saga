@@ -8,7 +8,7 @@ const card = (page: Page) => page.getByTestId('fake-card');
 const buyNow = (page: Page) => page.getByRole('button', { name: 'Buy now' });
 const payNow = (page: Page) => page.getByRole('button', { name: 'Pay now' });
 const cancel = (page: Page) => dialog(page).getByRole('button', { name: 'Cancel' });
-const toast = (page: Page) => page.locator('app-dashboard p-toast');
+const toast = (page: Page) => page.locator('p-toast');
 
 async function setQuantity(page: Page, quantity: string): Promise<void> {
   const field = page.locator('#order-quantity');

@@ -6,7 +6,6 @@ import { firstValueFrom } from 'rxjs';
 import { CardModule } from 'primeng/card';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { DividerModule } from 'primeng/divider';
 import { PasswordModule } from 'primeng/password';
 import { InputOtpModule } from 'primeng/inputotp';
@@ -20,9 +19,8 @@ import { environment } from '../../../../environments/environment';
   imports: [
     CommonModule, FormsModule, RouterModule,
     CardModule, ButtonModule, InputTextModule,
-    ToastModule, DividerModule, PasswordModule, InputOtpModule
+    DividerModule, PasswordModule, InputOtpModule
   ],
-  providers: [MessageService],
   templateUrl: './login.component.html'
 })
 export class LoginComponent {

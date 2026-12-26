@@ -1,224 +1,102 @@
-import { Component, OnDestroy, OnInit, effect, inject, signal } from '@angular/core';
-import { CommonModule, DatePipe } from '@angular/common';
-import { RouterModule } from '@angular/router';
-import { FormsModule } from '@angular/forms';
-import { Subject } from 'rxjs';
-import { take } from 'rxjs/operators';
-import { ToolbarModule } from 'primeng/toolbar';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink, RouterLinkActive } from '@angular/router';
+import { ConfirmationService, MenuItem } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { AvatarModule } from 'primeng/avatar';
 import { MenuModule } from 'primeng/menu';
-import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { PopoverModule } from 'primeng/popover';
-import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
-import { ToastModule } from 'primeng/toast';
 import { AuthService } from '../../core/services/auth.service';
-import { NotificationService } from '../../core/services/notification.service';
 import { CartService } from '../../core/services/cart.service';
-import { ProfileService } from '../../core/services/profile.service';
+import { AppNotification, NotificationService } from '../../core/services/notification.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { time } from '../../shared/format';
+import { DateTimePipe } from '../../shared/format.pipes';
 import { environment } from '../../../environments/environment';
+import { ProfileDialogComponent } from '../profile/profile-dialog.component';
 
+const ADMIN_PAGES = [
+  { label: 'Dashboard', path: '/dashboard' },
+  { label: 'Products', path: '/products' },
+  { label: 'Audit trail', path: '/audit' }
+];
+
+/** One row at every width: on a phone the admin pages move into the account menu. */
 @Component({
   selector: 'app-navbar',
-  standalone: true,
   imports: [
-    CommonModule, DatePipe, RouterModule, FormsModule,
-    ToolbarModule, ButtonModule,
-    AvatarModule, MenuModule,
-    DialogModule, InputTextModule, ToastModule,
-    PopoverModule
+    RouterLink, RouterLinkActive, ButtonModule, MenuModule, PopoverModule, DateTimePipe, ProfileDialogComponent
   ],
-  providers: [MessageService],
-  templateUrl: './navbar.component.html'
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './navbar.component.html',
+  styleUrl: './navbar.component.scss'
 })
-export class NavbarComponent implements OnInit, OnDestroy {
-  private destroy$ = new Subject<void>();
-
-  authService = inject(AuthService);
+export class NavbarComponent {
+  private auth = inject(AuthService);
   private notificationService = inject(NotificationService);
-  private cartService = inject(CartService);
-  private profileService = inject(ProfileService);
-  private messageService = inject(MessageService);
-  private confirmationService = inject(ConfirmationService);
+  private cart = inject(CartService);
+  private confirmation = inject(ConfirmationService);
+  protected theme = inject(ThemeService);
 
-  menuItems: MenuItem[] = [];
+  protected isLoggedIn = this.auth.isLoggedIn;
+  protected isAdmin = this.auth.isAdmin;
+  protected userInitial = this.auth.userInitial;
+  protected notifications = this.notificationService.notifications;
+  protected unreadCount = this.notificationService.unreadCount;
+  protected sessionTime = this.auth.sessionTimeRemaining;
+  protected sessionTimeLow = this.auth.sessionTimeLow;
+  protected cartCount = this.cart.itemCount;
 
-  isLoggedIn = this.authService.isLoggedIn;
-  isAdmin = this.authService.isAdmin;
-  userInitial = this.authService.userInitial;
-  currentEmail = this.authService.currentEmail;
-  notifications = this.notificationService.notifications;
-  unreadCount = this.notificationService.unreadCount;
-  sessionTime = this.authService.sessionTimeRemaining;
-  sessionTimeLow = this.authService.sessionTimeLow;
-  cartCount = this.cartService.itemCount;
+  protected pages = computed(() => this.isLoggedIn() && this.isAdmin() ? ADMIN_PAGES : []);
+  protected showProfile = signal(false);
 
-  showProfileDialog = false;
-  profileFirstName = '';
-  profileLastName = '';
-  savingProfile = false;
+  protected version = environment.version;
+  protected buildNumber = environment.buildNumber;
 
-  version = environment.version;
-  buildNumber = environment.buildNumber;
+  protected menuItems = computed<MenuItem[]>(() => [
+    { label: this.auth.currentEmail() ?? 'Account', disabled: true },
+    { separator: true },
+    ...this.pages().map(page => ({ label: page.label, routerLink: page.path, styleClass: 'phone-only' })),
+    { label: 'Profile', icon: 'pi pi-user-edit', command: () => this.showProfile.set(true) },
+    { label: 'Sign out', icon: 'pi pi-sign-out', command: () => this.confirmLogout() }
+  ]);
 
-  isDarkMode = signal(localStorage.getItem('theme') === 'dark');
+  protected cartLabel = computed(() => {
+    const count = this.cartCount();
+    return count ? `Shopping cart, ${count} product${count === 1 ? '' : 's'}` : 'Shopping cart';
+  });
 
-  toggleTheme(): void {
-    const dark = !this.isDarkMode();
-    this.isDarkMode.set(dark);
-    localStorage.setItem('theme', dark ? 'dark' : 'light');
-
-    const element = document.querySelector('html');
-    if (dark) {
-      element?.classList.add('my-app-dark');
-    } else {
-      element?.classList.remove('my-app-dark');
-    }
+  protected sessionTitle(): string {
+    return `Session expires at ${time(this.auth.getTokenExpirationTime())}`;
   }
 
-  // call on init to restore saved preference
-  initTheme(): void {
-    const saved = localStorage.getItem('theme');
-    if (saved === 'dark') {
-      document.querySelector('html')?.classList.add('my-app-dark');
-      this.isDarkMode.set(true);
-    }
+  protected toggleCart(): void {
+    this.cart.toggleCart();
   }
 
-  onBellClick(event: Event, op: any): void {
+  protected iconOf(notification: AppNotification): string {
+    return { success: 'pi pi-check-circle', error: 'pi pi-times-circle', info: 'pi pi-info-circle' }[notification.type];
+  }
+
+  protected readNotifications(): void {
     this.notificationService.markAllAsRead();
-    op.toggle(event);
   }
 
-  removeNotification(id: number): void {
+  protected removeNotification(id: number): void {
     this.notificationService.remove(id);
   }
 
-  clearAll(): void {
+  protected clearNotifications(): void {
     this.notificationService.clear();
   }
 
-  toggleCart(): void {
-    this.cartService.toggleCart();
-  }
-
-  confirmLogout(): void {
-    this.confirmationService.confirm({
-      message: 'Are you sure you want to logout?',
-      header: 'Confirm Logout',
-      icon: 'pi pi-sign-out',
-      acceptLabel: 'Logout',
+  private confirmLogout(): void {
+    this.confirmation.confirm({
+      message: 'Are you sure you want to sign out?',
+      header: 'Sign out',
+      acceptLabel: 'Sign out',
       rejectLabel: 'Cancel',
       acceptButtonStyleClass: 'p-button-danger',
-      accept: () => this.authService.logout()
+      rejectButtonStyleClass: 'p-button-text p-button-secondary',
+      accept: () => this.auth.logout()
     });
-  }
-
-  getExpiryTime(): string {
-    const exp = this.authService.getTokenExpirationTime();
-    if (!exp) return '';
-    return new Date(exp).toLocaleTimeString();
-  }
-
-  openProfile(): void {
-    const p = this.profileService.profile();
-    if (!p) {
-      this.profileService.getProfile().pipe(take(1)).subscribe({
-        next: profile => {
-          this.profileFirstName = profile.firstName || '';
-          this.profileLastName = profile.lastName || '';
-          this.showProfileDialog = true;
-        },
-        error: () => {
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Failed',
-            detail: 'Could not load profile',
-            life: 3000
-          });
-        }
-      });
-    } else {
-      this.profileFirstName = p.firstName || '';
-      this.profileLastName = p.lastName || '';
-      this.showProfileDialog = true;
-    }
-  }
-
-  saveProfile(): void {
-    this.savingProfile = true;
-    this.profileService.updateProfile({
-      firstName: this.profileFirstName,
-      lastName: this.profileLastName
-    }).pipe(take(1)).subscribe({
-      next: (profile) => {
-        this.savingProfile = false;
-        this.showProfileDialog = false;
-        if (profile.displayName) {
-          this.authService.displayName.set(profile.displayName);
-        }
-      },
-      error: () => {
-        this.savingProfile = false;
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Failed',
-          detail: 'Could not update profile',
-          life: 3000
-        });
-      }
-    });
-  }
-
-  constructor() {
-    this.initTheme();
-
-    effect(() => {
-      this.menuItems = [
-        {
-          label: this.currentEmail() ?? 'Account',
-          disabled: true
-        },
-        { separator: true },
-        {
-          label: 'Dashboard',
-          icon: 'pi pi-home',
-          routerLink: '/dashboard'
-        },
-        {
-          label: 'My Orders',
-          icon: 'pi pi-list',
-          routerLink: '/dashboard'
-        },
-        ...(this.isAdmin() ? [{
-          label: 'Manage Products',
-          icon: 'pi pi-box',
-          routerLink: '/products'
-        }, {
-          label: 'Audit Trail',
-          icon: 'pi pi-shield',
-          routerLink: '/audit'
-        }] : []),
-        { separator: true },
-        {
-          label: 'Profile',
-          icon: 'pi pi-user-edit',
-          command: () => this.openProfile()
-        },
-        {
-          label: 'Sign out',
-          icon: 'pi pi-sign-out',
-          command: () => this.confirmLogout()
-        }
-      ];
-    });
-  }
-
-  ngOnInit(): void {}
-
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
   }
 }

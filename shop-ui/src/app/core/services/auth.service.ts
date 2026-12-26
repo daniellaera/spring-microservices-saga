@@ -1,7 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, finalize, firstValueFrom, from, shareReplay, tap } from 'rxjs';
 
 interface AuthResponse {
   token: string;
@@ -21,8 +21,10 @@ export interface OtpInitiatedResponse {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private static readonly SESSION_WARNING_THRESHOLD_S = 300;
+  private static readonly REFRESH_RETRY_MS = 5000;
 
-  isRefreshing = signal(false);
+  private refreshing: Observable<AuthResponse> | null = null;
+  private retryRefresh: ReturnType<typeof setTimeout> | null = null;
 
   private loggedIn = signal(!!localStorage.getItem('token'));
   private emailSignal = signal<string | null>(
@@ -139,11 +141,20 @@ export class AuthService {
       return;
     }
 
-    this.refresh().subscribe({
-      error: () => {
-        this.logout();
-      }
-    });
+    this.refresh().subscribe({ error: error => this.refreshFailed(error) });
+  }
+
+  /** The session is over when the refresh token is refused, not when the server could not be asked: try again later. */
+  refreshFailed(error: unknown): void {
+    const status = error instanceof HttpErrorResponse ? error.status : 401;
+    if (status !== 0 && status !== 429 && status < 500) {
+      this.logout();
+    } else if (!this.retryRefresh) {
+      this.retryRefresh = setTimeout(() => {
+        this.retryRefresh = null;
+        if (this.loggedIn() && this.isTokenExpired()) this.tryRefreshOnExpiry();
+      }, AuthService.REFRESH_RETRY_MS);
+    }
   }
 
   login(token: string, refreshToken: string, email: string, role: string): void {
@@ -172,15 +183,35 @@ export class AuthService {
     );
   }
 
+  /**
+   * New tokens for the refresh token. auth-service revokes the old refresh token, so a second refresh at the same time
+   * fails, and logged the user out: every caller of this tab shares one request, and the tabs wait for each other.
+   */
   refresh(): Observable<AuthResponse> {
-    const refreshToken = localStorage.getItem('refreshToken');
-    return this.http.post<AuthResponse>('/auth/refresh', { refreshToken }).pipe(
-      tap((response) => {
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('refreshToken', response.refreshToken);
-        this.startSessionTimer();
-      })
+    this.refreshing ??= from(this.refreshAlone(localStorage.getItem('token'))).pipe(
+      finalize(() => this.refreshing = null),
+      shareReplay(1)
     );
+    return this.refreshing;
+  }
+
+  private async refreshAlone(oldToken: string | null): Promise<AuthResponse> {
+    const renew = async (): Promise<AuthResponse> => {
+      const token = localStorage.getItem('token');
+      const refreshToken = localStorage.getItem('refreshToken');
+      if (token && refreshToken && token !== oldToken && !this.isTokenExpired()) {
+        // another tab was first: its tokens are ours too
+        this.startSessionTimer();
+        return { token, refreshToken };
+      }
+      const response = await firstValueFrom(this.http.post<AuthResponse>('/auth/refresh', { refreshToken }));
+      localStorage.setItem('token', response.token);
+      localStorage.setItem('refreshToken', response.refreshToken);
+      this.startSessionTimer();
+      return response;
+    };
+    // Web Locks need https or localhost; without them, this tab is still careful
+    return navigator.locks ? navigator.locks.request('shop-token-refresh', renew) : renew();
   }
 
   logout(): void {
