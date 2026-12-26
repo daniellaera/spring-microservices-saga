@@ -1,5 +1,17 @@
 # Backlog
 
+- **`POST /orders` trusts the prices the browser sends.** payment-service checks that the PaymentIntent paid exactly the
+  order's total, but both come from the browser: an iPhone can be ordered and paid for 0.01 €. order-service has no
+  prices; inventory-service has them and sees every order first, so it could reject one whose prices are not its own.
+- **An order without an email is announced to every connected customer**: `SseEmitterRegistry` sends an update without an
+  owner to all. The gateway always sets the email, so it needs a call that bypasses it. Send it to nobody instead.
+- **"Buy now" empties the cart**: the checkout clears the cart after every order, also one that did not come from it.
+- **`scripts/check-coverage.sh` accepts an old report**: after a build that failed early it reads the CSV of the build
+  before. Delete the report first, or compare its time with the build's.
+- **HTTP/2 in front of shop-ui**: the public host negotiates HTTP/1.1 only (checked 2026-12-26), so all tabs of a browser
+  share about six connections, and each visible one holds a live stream. Hidden tabs give theirs back (ADR 20).
+- **Admin URLs with a trailing slash** (`/orders/stats/`) answer an admin 500 instead of 404: the services' exception
+  handlers do not know `NoResourceFoundException`.
 - **Move all API routes under `/api`** (gateway routes + shop-ui `nginx.conf` + shop-ui services). The
   API paths `/products` and `/audit` are also Angular routes, so nginx tells page loads from API calls
   by the `Accept: text/html` header (`$spa_navigation` in `shop-ui/config/nginx.conf`). A separate `/api`

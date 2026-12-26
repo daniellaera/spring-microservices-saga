@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Admin dashboard: a control room for the shop and its saga** ([ADR 19](docs/adr/0019-dashboard-read-model.md)).
+  `/dashboard` for an admin shows what needs a person (failed events and refunds, orders pending for over 5 minutes, low
+  stock, restocked in place), revenue, orders, confirmation rate and average order against the previous period, the saga
+  drawn to scale with its compensations and durations, two charts, the top products, and the orders, filtered, sorted and
+  paged by the server, each with its saga in a side panel. Period, filters and the open order are in the URL.
+- **`GET /orders/stats`, `GET /audit/stats`, `GET /orders/export`** (CSV, at most 5,000 orders, cells protected against
+  formulas), ADMIN only, and optional `status`, `q`, `from`, `to` and `sort` on `GET /orders`.
+- **A live stream of all orders for admins**, `GET /orders/stream/all` ([ADR 20](docs/adr/0020-admin-order-stream.md)):
+  orders placed, after their commit, and status changes.
+- **The customer dashboard is a shop**: products as cards, the order on its way at the top, past orders in a list that fits
+  a phone. The cart opens on every page.
+- **Command palette** (Cmd+K, Ctrl+K) for admins: to an order, its timeline, a product, a page, or a search.
+- `scripts/dev/seed-dashboard-demo.sh`: 60 days of demo orders and audit events, local database only.
+- Orders have `placedAt`, their creation instant with its offset; `createdAt` is unchanged.
+- axe checks every page in both themes, in the Playwright suite.
 - **Dead-lettered records in inventory-service and order-service are audited**, like payment-service's
   `PAYMENT_DEAD_LETTERED`: `STOCK_RESERVATION_DEAD_LETTERED` (an order whose stock was not reserved),
   `STOCK_RESTORE_DEAD_LETTERED` (a failed payment whose stock was not released) and `ORDER_DEAD_LETTERED` (a
@@ -30,6 +45,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **One set of design tokens**, light and dark, for PrimeNG and the templates; Inter is served by the shop, so the
+  production build needs no network; the saved theme is applied before the first paint.
+- A page of orders has at most 200 orders, and an unreadable parameter (`GET /orders/abc`) is a 400 instead of a 500.
+- **Flyway V8 in orderdb**: three indexes on `orders`. Additive, the previous image runs on it.
+- A user may have 10 live connections instead of one; the stream sends a comment every 25 s, and a tab hidden for a minute
+  gives its connection back. Stripe.js is only loaded for customers.
 - **USER_LOGOUT no longer records the refresh token**: its payload is `"sha256:<first 12 hex digits>"` of the
   revoked token instead of the token itself (auth-service's `auth-logout.json` fixture updated on purpose). Events
   recorded before keep the raw, revoked token.
@@ -43,6 +64,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **The gateway's admin rules could be passed by any logged-in user** by percent-encoding a letter (`/%61udit`), with HEAD,
+  or with a trailing slash. They now match the path the route matches.
+- **`GET /transactions` was open to every logged-in user**: ADMIN only.
+- **All logged-in users shared one rate limit**: its key was the start of the JWT, the same for every token. It is the user.
+- **`/products` opened or reloaded directly showed an error**: the browser answered the API call with the page it had cached
+  for the same address. `index.html` has `Vary: Accept` and `no-cache` now.
+- **Two tabs of one user disconnected each other's live updates**, forever; a reconnect after the access token had expired
+  never succeeded; a browser that did not read could hold up the Kafka listener.
+- **Sessions ended without a reason**: several 401s at once, two tabs refreshing together, a server that was briefly down, or
+  a visit after more than 15 minutes. Now only a refused refresh token ends one.
+- A page of orders ran one query per order for its items.
+- The cart button did nothing outside the dashboard; pages took the focus, and scrolled, to a button on load.
 - **Every API call answered 502 after a deploy that recreated gateway-service** (5267479, 2026-10-25): shop-ui's
   nginx resolved `gateway-service` once, at startup, and kept proxying to the gateway's old IP until someone
   reloaded it. It now asks Docker's DNS (`resolver 127.0.0.11 valid=10s`) and resolves the gateway per request,
