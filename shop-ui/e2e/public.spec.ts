@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { loginAsAdmin } from './support/audit';
 
 // @public: no login, no payment, nothing written. Safe against production:
 //   E2E_BASE_URL=https://shop-staging.daniellaera.com E2E_BUILD_SHA=<deployed sha> npx playwright test --grep @public
@@ -39,4 +40,19 @@ test('an API call without a token gets 401 from the gateway, not the app', { tag
 
   expect(response.status()).toBe(401);
   expect(await response.text()).not.toContain('<app-root');
+});
+
+test('the API call of /products is not answered with the page the browser cached for the same address', async ({ page }) => {
+  await loginAsAdmin(page);
+  const types: string[] = [];
+  page.on('response', response => {
+    if (response.request().resourceType() === 'xhr' && response.url().endsWith('/products')) types.push(response.headers()['content-type']);
+  });
+
+  await page.goto('/products');
+  await expect.poll(() => types.length).toBe(1);
+  await page.reload();
+  await expect.poll(() => types.length).toBe(2);
+
+  expect(types).toEqual(['application/json', 'application/json']);
 });
