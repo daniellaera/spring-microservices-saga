@@ -48,7 +48,7 @@
               (click)="userMenu.toggle($event)">{{ userInitial() }}</button>
       <p-menu #userMenu [popup]="true" [model]="menuItems()" />
     } @else {
-      <p-button label="Sign in" [text]="true" routerLink="/login" />
+      <a class="sign-in" routerLink="/login">Sign in</a>
     }
   </div>
 </header>
