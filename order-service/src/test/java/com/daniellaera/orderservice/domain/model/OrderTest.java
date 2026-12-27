@@ -23,6 +23,30 @@ class OrderTest {
     }
 
     @Test
+    void orderItem_of_refusesLessThanOnePieceAndAnythingFree() {
+        for (int quantity : new int[]{0, -1}) {
+            assertThatThrownBy(() -> OrderItem.of("Case", quantity, BigDecimal.TEN))
+                    .isInstanceOf(InvalidOrderItemException.class).hasMessage("Quantity must be at least 1");
+        }
+        for (BigDecimal price : new BigDecimal[]{null, BigDecimal.ZERO, new BigDecimal("-19.99")}) {
+            assertThatThrownBy(() -> OrderItem.of("Case", 1, price))
+                    .isInstanceOf(InvalidOrderItemException.class).hasMessage("Price must be greater than 0");
+        }
+    }
+
+    @Test
+    void cancellationReason_isKeptByTheFirstResultOnly_andNeverByAConfirmedOrder() {
+        Order cancelled = Order.place("user@test.com", null, ITEMS);
+        cancelled.applyPaymentResult(false, "PRICE_MISMATCH");
+        cancelled.applyPaymentResult(false, "INSUFFICIENT_STOCK");
+        assertThat(cancelled.cancellationReason()).isEqualTo("PRICE_MISMATCH");
+
+        Order confirmed = Order.place("user@test.com", null, ITEMS);
+        confirmed.applyPaymentResult(true, "PRICE_MISMATCH");
+        assertThat(confirmed.cancellationReason()).isNull();
+    }
+
+    @Test
     void place_sumsItemTotalsAndStartsPending() {
         Order order = Order.place("user@test.com", "pi_123", ITEMS);
 

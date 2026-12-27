@@ -43,6 +43,16 @@ class PaymentEventListenerTest {
     }
 
     @Test
+    void theReasonOfARejection_isRead() {
+        listener.handlePaymentEvent("""
+                {"orderId":7,"productName":"iPhone","quantity":0,"status":"FAILED","price":0.01,"totalAmount":0.01,
+                 "userEmail":"user@test.com","items":[],"reason":"PRICE_MISMATCH"}""");
+
+        verify(useCase).applyPaymentResult(new PaymentResult(7L, "iPhone", 0, "FAILED", new BigDecimal("0.01"),
+                new BigDecimal("0.01"), "user@test.com", "PRICE_MISMATCH"));
+    }
+
+    @Test
     void malformedJson_propagatesToTheContainer() {
         // straight to the dead-letter topic: JacksonException is excluded from the retries
         assertThatThrownBy(() -> listener.handlePaymentEvent("{not json")).isInstanceOf(JacksonException.class);

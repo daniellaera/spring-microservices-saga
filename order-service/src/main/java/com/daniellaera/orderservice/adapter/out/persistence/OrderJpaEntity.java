@@ -41,6 +41,9 @@ public class OrderJpaEntity extends BaseEntity {
     @Column(name = "payment_intent_id")
     private String paymentIntentId;
 
+    @Column(name = "cancellation_reason")
+    private String cancellationReason;
+
     // batched: a page of orders loads its items in one query more, not in one per order
     @BatchSize(size = 200)
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, fetch = FetchType.EAGER)

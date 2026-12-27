@@ -95,6 +95,21 @@ class OrderPersistenceAdapterITTest {
     }
 
     @Test
+    void save_cancelledOrder_storesTheReason() {
+        Order order = adapter.save(Order.place("user@test.com", "pi_124", List.of(OrderItem.of("iPhone 16", 1, BigDecimal.ONE))));
+        assertThat(order.cancellationReason()).isNull();
+
+        order.applyPaymentResult(false, "PRICE_MISMATCH");
+        adapter.save(order);
+        entityManager.flush();
+        entityManager.clear();
+
+        Order loaded = adapter.findById(order.id()).orElseThrow();
+        assertThat(loaded.status()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(loaded.cancellationReason()).isEqualTo("PRICE_MISMATCH");
+    }
+
+    @Test
     void findAll_pagesNewestFirst() {
         Long oldest = persistAt("alice@test.com", LocalDateTime.of(2025, 1, 1, 10, 0));
         Long newest = persistAt("bob@test.com", LocalDateTime.of(2025, 3, 1, 10, 0));

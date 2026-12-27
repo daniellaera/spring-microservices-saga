@@ -16,13 +16,16 @@ public class Order {
     private final BigDecimal totalAmount;
     private final LocalDateTime createdAt;
     private OrderStatus status;
+    private String cancellationReason;
 
-    private Order(Long id, String userEmail, String paymentIntentId, OrderStatus status, BigDecimal totalAmount,
-                  LocalDateTime createdAt, String productName, int quantity, BigDecimal price, List<OrderItem> items) {
+    private Order(Long id, String userEmail, String paymentIntentId, OrderStatus status, String cancellationReason,
+                  BigDecimal totalAmount, LocalDateTime createdAt, String productName, int quantity, BigDecimal price,
+                  List<OrderItem> items) {
         this.id = id;
         this.userEmail = userEmail;
         this.paymentIntentId = paymentIntentId;
         this.status = status;
+        this.cancellationReason = cancellationReason;
         this.totalAmount = totalAmount;
         this.createdAt = createdAt;
         this.productName = productName;
@@ -39,7 +42,7 @@ public class Order {
                 .map(OrderItem::totalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         OrderItem first = items.get(0);
-        return new Order(null, userEmail, paymentIntentId, OrderStatus.PENDING, totalAmount, null,
+        return new Order(null, userEmail, paymentIntentId, OrderStatus.PENDING, null, totalAmount, null,
                 first.productName(), first.quantity(), first.price(), items);
     }
 
@@ -48,23 +51,39 @@ public class Order {
      */
     public static Order restore(Long id, String userEmail, String paymentIntentId, OrderStatus status,
                                 BigDecimal totalAmount, LocalDateTime createdAt,
-                                String productName, int quantity, BigDecimal price, List<OrderItem> items) {
-        return new Order(id, userEmail, paymentIntentId, status, totalAmount, createdAt,
+                                String productName, int quantity, BigDecimal price, List<OrderItem> items,
+                                String cancellationReason) {
+        return new Order(id, userEmail, paymentIntentId, status, cancellationReason, totalAmount, createdAt,
                 productName, quantity, price, items);
+    }
+
+    /** An order without a cancellation reason. */
+    public static Order restore(Long id, String userEmail, String paymentIntentId, OrderStatus status,
+                                BigDecimal totalAmount, LocalDateTime createdAt,
+                                String productName, int quantity, BigDecimal price, List<OrderItem> items) {
+        return restore(id, userEmail, paymentIntentId, status, totalAmount, createdAt, productName, quantity, price,
+                items, null);
     }
 
     /**
      * Confirms or cancels a PENDING order. An order that is already CONFIRMED or CANCELLED keeps its status: a
      * redelivered or replayed payment result must not flip it.
      *
+     * @param reason why the order is cancelled, null when that is not known; ignored for a confirmed order
      * @return true if the status changed, false if the order was no longer PENDING
      */
-    public boolean applyPaymentResult(boolean succeeded) {
+    public boolean applyPaymentResult(boolean succeeded, String reason) {
         if (status != OrderStatus.PENDING) {
             return false;
         }
         status = succeeded ? OrderStatus.CONFIRMED : OrderStatus.CANCELLED;
+        cancellationReason = succeeded ? null : reason;
         return true;
+    }
+
+    /** {@link #applyPaymentResult(boolean, String)} without a reason. */
+    public boolean applyPaymentResult(boolean succeeded) {
+        return applyPaymentResult(succeeded, null);
     }
 
     public void ensureReadableBy(String requesterEmail, boolean admin) {
@@ -88,6 +107,11 @@ public class Order {
 
     public OrderStatus status() {
         return status;
+    }
+
+    /** Why inventory rejected the order; null when it was not cancelled, or for a reason nobody recorded. */
+    public String cancellationReason() {
+        return cancellationReason;
     }
 
     public BigDecimal totalAmount() {

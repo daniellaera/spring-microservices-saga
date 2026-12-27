@@ -37,14 +37,13 @@ public class SseOrderStatusNotifier implements OrderStatusNotifier {
 
     @Override
     public void statusChanged(Order order) {
-        pushQuietly(order, () -> {
-            OrderStatusUpdate update = new OrderStatusUpdate(order.id(), order.status().name(), order.userEmail());
-            if (order.userEmail() != null) {
-                sseEmitterRegistry.pushToUser(order.userEmail(), update);
-            } else {
-                sseEmitterRegistry.pushToAll(update);
-            }
-        });
+        if (order.userEmail() != null) {
+            pushQuietly(order, () -> sseEmitterRegistry.pushToUser(order.userEmail(),
+                    new OrderStatusUpdate(order.id(), order.status().name(), order.userEmail())));
+        } else {
+            // it belongs to no connected customer, so none may hear about it
+            log.warn("=== SSE: orderId {} has no email, only the admins are told that it is {}", order.id(), order.status());
+        }
         pushQuietly(order, () -> sseEmitterRegistry.pushToAdmins(ORDER_STATUS_CHANGED, AdminOrderUpdate.of(order)));
         log.info("=== SSE: pushed status {} for orderId {}", order.status(), order.id());
     }

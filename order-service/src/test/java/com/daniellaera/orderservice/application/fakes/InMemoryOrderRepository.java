@@ -48,7 +48,7 @@ public class InMemoryOrderRepository implements OrderRepository {
             }
             stored = Order.restore(existing.id(), existing.userEmail(), existing.paymentIntentId(), order.status(),
                     existing.totalAmount(), existing.createdAt(), existing.productName(), existing.quantity(),
-                    existing.price(), existing.items());
+                    existing.price(), existing.items(), order.cancellationReason());
         }
         orders.put(stored.id(), stored);
         saved.add(stored);
@@ -107,6 +107,6 @@ public class InMemoryOrderRepository implements OrderRepository {
 
     private static Order copy(Order o) {
         return Order.restore(o.id(), o.userEmail(), o.paymentIntentId(), o.status(), o.totalAmount(), o.createdAt(),
-                o.productName(), o.quantity(), o.price(), o.items());
+                o.productName(), o.quantity(), o.price(), o.items(), o.cancellationReason());
     }
 }

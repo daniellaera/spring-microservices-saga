@@ -33,13 +33,14 @@ public class ApplyPaymentResultService implements ApplyPaymentResultUseCase {
     @Override
     public void applyPaymentResult(PaymentResult result) {
         orderRepository.findById(result.orderId()).ifPresent(order -> {
-            if (!order.applyPaymentResult(result.succeeded())) {
+            if (!order.applyPaymentResult(result.succeeded(), result.reason())) {
                 log.info("=== Order: orderId {} is already {} — payment result {} ignored",
                         order.id(), order.status(), result.status());
                 return;
             }
             Order saved = orderRepository.save(order);
-            log.info("=== Order: status updated to {} for orderId {}", saved.status(), saved.id());
+            log.info("=== Order: status updated to {} for orderId {}{}", saved.status(), saved.id(),
+                    saved.cancellationReason() != null ? " (" + saved.cancellationReason() + ")" : "");
 
             auditTrail.paymentResultApplied(saved, result);
             orderStatusNotifier.statusChanged(saved);

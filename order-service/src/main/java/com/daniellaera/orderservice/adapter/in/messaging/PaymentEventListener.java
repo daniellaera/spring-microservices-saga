@@ -48,7 +48,8 @@ public class PaymentEventListener {
     public void handlePaymentEvent(String message) {
         PaymentEvent event = objectMapper.readValue(message, PaymentEvent.class);
         applyPaymentResultUseCase.applyPaymentResult(new PaymentResult(event.orderId(), event.productName(),
-                event.quantity(), event.status(), event.price(), event.totalAmount(), event.userEmail()));
+                event.quantity(), event.status(), event.price(), event.totalAmount(), event.userEmail(),
+                event.reason()));
     }
 
     // Called once per dead-lettered payment result: the order stays PENDING. Logged and audited (ORDER_DEAD_LETTERED).

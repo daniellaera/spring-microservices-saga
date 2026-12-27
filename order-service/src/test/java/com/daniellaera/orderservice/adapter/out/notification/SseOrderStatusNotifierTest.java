@@ -6,11 +6,17 @@ import com.daniellaera.orderservice.domain.model.OrderStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.math.BigDecimal;
+import java.util.Iterator;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.stream.Collectors;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -26,15 +32,40 @@ class SseOrderStatusNotifierTest {
         notifier.statusChanged(order("user@test.com"));
 
         verify(registry).pushToUser("user@test.com", new OrderStatusUpdate(7L, "CONFIRMED", "user@test.com"));
-        verify(registry, never()).pushToAll(any());
+        verify(registry, times(1)).pushToUser(anyString(), any());
     }
 
     @Test
-    void orderWithoutEmail_isPushedToAll() {
-        notifier.statusChanged(order(null));
+    void orderWithoutEmail_isPushedToNoCustomer_butToTheAdmins() {
+        // was orderWithoutEmail_isPushedToAll: every connected customer was told about it
+        List<String> customer = new CopyOnWriteArrayList<>();
+        List<String> admin = new CopyOnWriteArrayList<>();
+        Iterator<List<String>> inboxes = List.of(customer, admin).iterator();
+        SseEmitterRegistry connected = new SseEmitterRegistry() {
+            @Override
+            protected SseEmitter createEmitter() {
+                return emitterTo(inboxes.next());
+            }
+        };
+        connected.register("somebody@test.com");
+        connected.registerAdmin("admin@test.com");
 
-        verify(registry).pushToAll(new OrderStatusUpdate(7L, "CONFIRMED", null));
-        verify(registry, never()).pushToUser(anyString(), any());
+        new SseOrderStatusNotifier(connected).statusChanged(order(null));
+        // each connection is written in order: once this has arrived, so has anything before it
+        connected.pushToUser("somebody@test.com", "the next message");
+
+        await().untilAsserted(() -> assertThat(customer).last().asString().contains("the next message"));
+        assertThat(customer).noneMatch(message -> message.contains("CONFIRMED"));
+        await().untilAsserted(() -> assertThat(admin).last().asString().contains("order-status-changed").contains("CONFIRMED"));
+    }
+
+    private static SseEmitter emitterTo(List<String> inbox) {
+        return new SseEmitter() {
+            @Override
+            public void send(SseEventBuilder builder) {
+                inbox.add(builder.build().stream().map(part -> part.getData().toString()).collect(Collectors.joining()));
+            }
+        };
     }
 
     @Test

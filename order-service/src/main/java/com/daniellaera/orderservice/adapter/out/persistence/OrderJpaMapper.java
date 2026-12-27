@@ -19,7 +19,7 @@ public final class OrderJpaMapper {
 
         return Order.restore(entity.getId(), entity.getUserEmail(), entity.getPaymentIntentId(), entity.getStatus(),
                 entity.getTotalAmount(), entity.getCreatedAt(),
-                entity.getProductName(), entity.getQuantity(), entity.getPrice(), items);
+                entity.getProductName(), entity.getQuantity(), entity.getPrice(), items, entity.getCancellationReason());
     }
 
     /** Maps an order that has never been persisted to a new entity graph. */
@@ -30,6 +30,7 @@ public final class OrderJpaMapper {
         entity.setPrice(order.price());
         entity.setTotalAmount(order.totalAmount());
         entity.setStatus(order.status());
+        entity.setCancellationReason(order.cancellationReason());
         entity.setUserEmail(order.userEmail());
         entity.setPaymentIntentId(order.paymentIntentId());
         entity.setItems(order.items().stream()

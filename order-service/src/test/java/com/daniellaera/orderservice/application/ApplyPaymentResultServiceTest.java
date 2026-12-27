@@ -51,6 +51,18 @@ class ApplyPaymentResultServiceTest {
     }
 
     @Test
+    void rejectedOrder_keepsTheReason() {
+        long orderId = placeOrder("user@test.com");
+
+        service.applyPaymentResult(new PaymentResult(orderId, "MacBook Pro", 0, "FAILED", BigDecimal.ONE,
+                BigDecimal.ONE, "user@test.com", "PRICE_MISMATCH"));
+
+        assertThat(repository.findById(orderId).orElseThrow().cancellationReason()).isEqualTo("PRICE_MISMATCH");
+        assertThat(auditTrail.paymentResults()).singleElement()
+                .satisfies(audit -> assertThat(audit.result().reason()).isEqualTo("PRICE_MISMATCH"));
+    }
+
+    @Test
     void anyStatusOtherThanSuccess_cancelsOrder() {
         long orderId = placeOrder("user@test.com");
 

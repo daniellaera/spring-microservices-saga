@@ -29,10 +29,11 @@ public class OrderPersistenceAdapter implements OrderRepository {
         if (order.id() == null) {
             return OrderJpaMapper.toDomain(orderJpaRepository.save(OrderJpaMapper.toNewEntity(order)));
         }
-        // Existing orders only ever change status: update the managed entity, never rebuild the graph
+        // Existing orders only ever change status, with the reason of a cancellation: update the managed entity, never rebuild the graph
         OrderJpaEntity entity = orderJpaRepository.findById(order.id())
                 .orElseThrow(() -> new OrderNotFoundException(order.id()));
         entity.setStatus(order.status());
+        entity.setCancellationReason(order.cancellationReason());
         return OrderJpaMapper.toDomain(orderJpaRepository.save(entity));
     }
 
