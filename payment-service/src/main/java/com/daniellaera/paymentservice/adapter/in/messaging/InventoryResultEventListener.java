@@ -52,7 +52,8 @@ public class InventoryResultEventListener {
                 event.items() == null ? null : event.items().stream()
                         .map(item -> new InventoryResult.Item(item.productName(), item.quantity(), item.price(),
                                 item.totalAmount()))
-                        .toList());
+                        .toList(),
+                event.reason());
     }
 
     // Called once per dead-lettered record. It must not throw: the DLT container would retry it forever.

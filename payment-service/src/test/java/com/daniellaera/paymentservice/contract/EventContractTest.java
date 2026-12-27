@@ -127,6 +127,16 @@ class EventContractTest {
         assertAudit("audit-payment-failed.json");
     }
 
+    // additive: the fixtures above plus one field, last, which is left out when there is no reason
+    @Test
+    void reasonOfARejection_isPassedOnToThePaymentEvent() throws Exception {
+        InventoryResult result = inventoryResult("inventory-result-rejected-with-reason.json");
+
+        resultPublisher().publish(result, PaymentStatus.FAILED);
+
+        assertPaymentEvent("payment-event-failed-with-reason.json");
+    }
+
     // ─── PAYMENT_INITIATED ───────────────────────────────────────────────────
 
     @Test

@@ -121,6 +121,38 @@ class ProcessInventoryResultServiceTest {
                 .satisfies(published -> assertThat(published.status()).isEqualTo(PaymentStatus.FAILED));
     }
 
+    // inventory has checked the total against its own prices (ADR 21): here the payment is checked against that total,
+    // whatever the lines or the single-item fields say
+    @Test
+    void theOrdersTotal_isWhatHasToBePaid_notALinesPrice() {
+        gateway.givenIntent("pi_line", "succeeded", 1_999L, "eur");
+        gateway.givenIntent("pi_total", "succeeded", 101_998L, "eur");
+        List<InventoryResult.Item> items = List.of(
+                new InventoryResult.Item("Case", 1, new BigDecimal("19.99"), new BigDecimal("19.99")),
+                new InventoryResult.Item("iPhone", 1, new BigDecimal("999.99"), new BigDecimal("999.99")));
+
+        service.process(new InventoryResult(1L, "APPROVED", "Case", 1, new BigDecimal("19.99"),
+                new BigDecimal("1019.98"), "user@test.com", "pi_line", items));
+        service.process(new InventoryResult(2L, "APPROVED", "Case", 1, new BigDecimal("19.99"),
+                new BigDecimal("1019.98"), "user@test.com", "pi_total", items));
+
+        assertThat(publisher.published()).extracting(RecordingPaymentResultPublisher.Published::status)
+                .containsExactly(PaymentStatus.FAILED, PaymentStatus.SUCCESS);
+        assertThat(gateway.refundRequests()).extracting(FakePaymentGateway.RefundRequest::intentId)
+                .containsExactly("pi_line");
+    }
+
+    @Test
+    void approvedWithoutATotal_isAFailure_andItsPaymentIsRefunded() {
+        gateway.givenIntent("pi_old", "succeeded", 129_999L, "eur");
+
+        service.process(new InventoryResult(2L, "APPROVED", "MacBook Pro", 1, null, null, "user@test.com", "pi_old", null));
+
+        assertThat(gateway.refunds()).hasSize(1);
+        assertThat(publisher.published()).singleElement()
+                .satisfies(published -> assertThat(published.status()).isEqualTo(PaymentStatus.FAILED));
+    }
+
     @Test
     void approvedAndIntentSucceededInAnotherCurrency_isAFailure_andItsPaymentIsRefunded() {
         gateway.givenIntent("pi_usd", "succeeded", 129_999L, "usd");
