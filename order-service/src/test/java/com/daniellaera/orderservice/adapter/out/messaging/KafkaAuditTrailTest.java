@@ -45,6 +45,20 @@ class KafkaAuditTrailTest {
         assertThat(message.get("serviceName")).isEqualTo("order-service");
     }
 
+    // what the saga timeline shows; additive: without a reason the payload has no such field
+    @Test
+    void cancelledOrder_hasTheReasonInItsPayload_onlyWhenThereIsOne() {
+        auditTrail.paymentResultApplied(order(OrderStatus.CANCELLED, "user@test.com"), new PaymentResult(5L, "Item", 1,
+                "FAILED", new BigDecimal("10.00"), new BigDecimal("10.00"), "user@test.com", "PRICE_MISMATCH"));
+        assertThat((String) sentMessage().get("payload")).isEqualTo("{\"orderId\":5,\"productName\":\"Item\",\"quantity\":1,"
+                + "\"status\":\"FAILED\",\"price\":10.00,\"totalAmount\":10.00,\"userEmail\":\"user@test.com\","
+                + "\"reason\":\"PRICE_MISMATCH\"}");
+
+        reset(kafkaTemplate);
+        auditTrail.paymentResultApplied(order(OrderStatus.CANCELLED, "user@test.com"), failedPayment());
+        assertThat((String) sentMessage().get("payload")).endsWith("\"userEmail\":\"user@test.com\"}");
+    }
+
     @Test
     void orderWithoutEmail_isAuditedAsSystem() {
         auditTrail.orderPlaced(order(OrderStatus.PENDING, null));

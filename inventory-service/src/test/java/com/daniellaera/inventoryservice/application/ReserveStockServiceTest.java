@@ -6,6 +6,7 @@ import com.daniellaera.inventoryservice.application.fakes.RecordingAuditTrail;
 import com.daniellaera.inventoryservice.application.fakes.RecordingInventoryResultPublisher;
 import com.daniellaera.inventoryservice.application.fakes.RecordingProductListCache;
 import com.daniellaera.inventoryservice.domain.model.OrderLine;
+import com.daniellaera.inventoryservice.domain.model.RejectionReason;
 import com.daniellaera.inventoryservice.domain.model.ReservationDecision;
 import com.daniellaera.inventoryservice.domain.model.StockReservation;
 import com.daniellaera.inventoryservice.domain.port.in.ReserveStockCommand;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -74,6 +76,19 @@ class ReserveStockServiceTest {
         assertThat(auditTrail.audits()).isEmpty();
         assertThat(publisher.published()).singleElement()
                 .satisfies(published -> assertThat(published.decision()).isEqualTo(ReservationDecision.REJECTED));
+    }
+
+    @Test
+    void everyRejection_hasItsReason() {
+        products.lockedOut("AirPods", 3);
+
+        service.reserve(command(1L, null, line("MacBook Pro", 11)));
+        service.reserve(command(2L, null, line("Unknown Product", 1)));
+        service.reserve(command(3L, null, line("AirPods", 1)));
+
+        assertThat(publisher.published()).extracting(RecordingInventoryResultPublisher.Published::reason)
+                .containsExactly(RejectionReason.INSUFFICIENT_STOCK, RejectionReason.UNKNOWN_PRODUCT,
+                        RejectionReason.PRODUCT_BUSY);
     }
 
     @Test
@@ -247,25 +262,16 @@ class ReserveStockServiceTest {
         assertThat(publisher.published()).isEmpty();
     }
 
-    @Test
-    void sameProductTwice_deductsCumulativelyAndHitsTheReservationConstraint() {
-        // one product instance per name, like the persistence context; the second reservation insert violates
-        // the (order_id, product_name) constraint, so the whole order rolls back in the database
-        assertThatThrownBy(() -> service.reserve(command(10L, null, line("MacBook Pro", 2), line("MacBook Pro", 3))))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("duplicate reservation");
-
-        assertThat(products.quantityOf("MacBook Pro")).isEqualTo(8);
-        assertThat(publisher.published()).isEmpty();
-    }
-
     private static ReserveStockCommand command(Long orderId, String paymentIntentId, OrderLine... lines) {
         OrderLine first = lines[0];
+        BigDecimal total = Stream.of(lines).map(OrderLine::totalAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new ReserveStockCommand(orderId, first.productName(), first.quantity(), first.price(),
-                first.totalAmount(), "user@test.com", paymentIntentId, List.of(lines));
+                total, "user@test.com", paymentIntentId, List.of(lines));
     }
 
+    // at the shop's own prices (setUp)
     private static OrderLine line(String productName, int quantity) {
-        return new OrderLine(productName, quantity, BigDecimal.TEN, BigDecimal.TEN.multiply(BigDecimal.valueOf(quantity)));
+        BigDecimal price = new BigDecimal(productName.equals("AirPods") ? "249.99" : "1299.99");
+        return new OrderLine(productName, quantity, price, price.multiply(BigDecimal.valueOf(quantity)));
     }
 }

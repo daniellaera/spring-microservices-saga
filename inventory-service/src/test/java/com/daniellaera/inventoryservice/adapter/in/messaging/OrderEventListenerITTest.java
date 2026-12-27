@@ -147,6 +147,74 @@ class OrderEventListenerITTest {
         verify(kafkaTemplate, after(1000).never()).send(eq("audit-topic"), anyString());
     }
 
+    @Test
+    void tamperedPrice_reservesNothingAndPublishesTheReason() {
+        InventoryResultEvent published = resultOf(new OrderEvent(103L, "MacBook Pro", 1, new BigDecimal("0.01"),
+                new BigDecimal("20.00"), "user@test.com", "pi_103", List.of(
+                        new OrderItemEvent("AirPods", 1, new BigDecimal("249.99"), new BigDecimal("249.99")),
+                        new OrderItemEvent("MacBook Pro", 1, new BigDecimal("0.01"), new BigDecimal("0.01")))));
+
+        assertThat(published.status()).isEqualTo("REJECTED");
+        assertThat(published.reason()).isEqualTo("PRICE_MISMATCH");
+        assertThat(published.paymentIntentId()).isEqualTo("pi_103"); // what payment-service refunds
+        assertNothingReserved(103L);
+    }
+
+    // NUMERIC(10,2) in the database, a number with one decimal in the message
+    @Test
+    void thePriceInAnotherScale_isApproved() {
+        ProductJpaEntity cable = productRepository.save(product("Cable", 10, 12.5));
+
+        InventoryResultEvent published = resultOf(new OrderEvent(104L, cable.getName(), 2, new BigDecimal("12.5"),
+                new BigDecimal("25"), "user@test.com", "pi_104", null));
+
+        assertThat(published.status()).isEqualTo("APPROVED");
+        assertThat(published.reason()).isNull();
+    }
+
+    // an event from before orders had prices, or one written by hand for a replay
+    @Test
+    void eventWithoutPrices_isRejectedNotAccepted() throws Exception {
+        inventoryConsumer.consumeOrder("{\"orderId\":105,\"productName\":\"MacBook Pro\",\"quantity\":1,"
+                + "\"userEmail\":\"user@test.com\",\"paymentIntentId\":\"pi_105\"}");
+
+        InventoryResultEvent published = publishedResult();
+        assertThat(published.status()).isEqualTo("REJECTED");
+        assertThat(published.reason()).isEqualTo("PRICE_MISSING");
+        assertNothingReserved(105L);
+    }
+
+    // used to fail on the reservation's unique constraint until it was dead-lettered, the order PENDING and paid
+    @Test
+    void theSameProductTwice_isRejectedNotDeadLettered() {
+        OrderItemEvent line = new OrderItemEvent("AirPods", 1, new BigDecimal("249.99"), new BigDecimal("249.99"));
+
+        InventoryResultEvent published = resultOf(new OrderEvent(106L, "AirPods", 1, new BigDecimal("249.99"),
+                new BigDecimal("499.98"), "user@test.com", "pi_106", List.of(line, line)));
+
+        assertThat(published.status()).isEqualTo("REJECTED");
+        assertThat(published.reason()).isEqualTo("DUPLICATE_PRODUCT");
+        assertNothingReserved(106L);
+    }
+
+    private InventoryResultEvent resultOf(OrderEvent order) {
+        inventoryConsumer.consumeOrder(objectMapper.writeValueAsString(order));
+        return publishedResult();
+    }
+
+    private InventoryResultEvent publishedResult() {
+        ArgumentCaptor<String> result = ArgumentCaptor.forClass(String.class);
+        verify(kafkaTemplate).send(eq("inventory-topic"), result.capture());
+        return objectMapper.readValue(result.getValue(), InventoryResultEvent.class);
+    }
+
+    private void assertNothingReserved(long orderId) {
+        assertThat(quantityOf("MacBook Pro")).isEqualTo(10);
+        assertThat(quantityOf("AirPods")).isEqualTo(5);
+        assertThat(stockReservationRepository.findByOrderId(orderId)).isEmpty();
+        verify(kafkaTemplate, after(500).never()).send(eq("audit-topic"), anyString());
+    }
+
     private int quantityOf(String name) {
         return productRepository.findByName(name).orElseThrow().getQuantity();
     }

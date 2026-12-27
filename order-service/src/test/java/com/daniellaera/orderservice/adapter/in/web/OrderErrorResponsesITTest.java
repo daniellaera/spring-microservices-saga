@@ -71,6 +71,15 @@ class OrderErrorResponsesITTest {
                         + "\"errors\":{\"items[0].quantity\":\"Quantity must be at least 1\"}}"));
     }
 
+    // the single-item form of the request: its price used to be optional, and a missing one a 500
+    @Test
+    void singleItemWithoutPrice_returns400Body() throws Exception {
+        mockMvc.perform(post("/orders").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productName\":\"iPad\",\"quantity\":1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("{\"status\":400,\"message\":\"Price must be greater than 0\"}"));
+    }
+
     // These were 500s: an unreadable parameter fell through to the handler for unexpected errors
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {

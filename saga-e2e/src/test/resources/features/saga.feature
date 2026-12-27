@@ -136,3 +136,55 @@ Feature: Order saga across order, inventory and payment
     And the payment intent is never refunded
     And the first order is still CONFIRMED
     And "Keyboard" has 8 in stock
+
+  Scenario: An order at the shop's own price is confirmed
+    Given a product "iPhone" priced 999.99 with 10 in stock
+    When the customer orders 2 "iPhone" for 999.99 each paid with an accepted card
+    Then the order is CONFIRMED
+    And "iPhone" has 8 in stock
+    And one SUCCESS payment transaction exists for the order
+    And the payment intent is never refunded
+
+  Scenario: An order with a tampered price is cancelled and refunded
+    Given a product "iPhone" priced 999.99 with 10 in stock
+    When the customer orders 1 "iPhone" for 0.01 each paid with an accepted card
+    Then the order is CANCELLED
+    And "iPhone" still has 10 in stock
+    And the payment of the order is refunded once
+    And one FAILED payment transaction exists for the order
+    And the customer is told the order was cancelled because of PRICE_MISMATCH
+    And the saga timeline of the order shows:
+      | step | event            | service         |
+      | 1    | ORDER_CREATED    | order-service   |
+      | 2    | PAYMENT_FAILED   | payment-service |
+      | 2    | PAYMENT_REFUNDED | payment-service |
+      | 3    | ORDER_CANCELLED  | order-service   |
+    And the saga timeline gives PRICE_MISMATCH as the reason of the cancellation
+
+  Scenario: One tampered price among correct ones cancels the whole order
+    Given a product "Case" priced 19.99 with 10 in stock
+    And a product "iPhone" priced 999.99 with 10 in stock
+    When the customer orders 1 "Case" and 1 "iPhone" for 1.00 each paid with an accepted card
+    Then the order is CANCELLED
+    And "Case" still has 10 in stock
+    And "iPhone" still has 10 in stock
+    And the payment of the order is refunded once
+
+  Scenario: A price changed after the page was loaded refunds the customer, who then sees the new price
+    Given a product "Lamp" priced 25.00 with 10 in stock
+    And the product list shows "Lamp" priced 25.00
+    When the shop changes the price of "Lamp" to 30.00
+    And the customer orders 1 "Lamp" for 25.00 each paid with an accepted card
+    Then the order is CANCELLED
+    And "Lamp" still has 10 in stock
+    And the payment of the order is refunded once
+    And the customer is told the order was cancelled because of PRICE_MISMATCH
+    And the product list shows "Lamp" priced 30.00
+
+  Scenario: The same product on two lines is cancelled and refunded, not left pending
+    Given a product "Lamp" with 10 in stock
+    When the customer orders 1 "Lamp" and 1 "Lamp" paid with an accepted card
+    Then the order is CANCELLED
+    And "Lamp" still has 10 in stock
+    And the payment of the order is refunded once
+    And the customer is told the order was cancelled because of DUPLICATE_PRODUCT

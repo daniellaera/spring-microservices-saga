@@ -19,6 +19,11 @@ Replaying is idempotent per order. payment-service records at most one transacti
 already has one only gets its stored outcome published again, without calling Stripe, refunding or auditing. A
 refund carries an idempotency key derived from the order id, so Stripe performs it once.
 
+**A result written before the price check** (ADR 21) was approved without anyone comparing its prices with the shop's, and
+payment-service cannot tell. Before replaying an APPROVED one from that time, compare `price` and `totalAmount` of its items
+with the products; if they are not the shop's, change its `status` to `REJECTED` in `replay.jsonl`: the order is then
+cancelled, its stock given back and its payment refunded.
+
 ## Steps (infra-node1)
 
 1. **Find the stuck orders.** Use the admin `/audit` page (search `PAYMENT_DEAD_LETTERED`), or:

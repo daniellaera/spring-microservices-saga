@@ -1,11 +1,15 @@
 # Backlog
 
-- **`POST /orders` trusts the prices the browser sends.** payment-service checks that the PaymentIntent paid exactly the
-  order's total, but both come from the browser: an iPhone can be ordered and paid for 0.01 €. order-service has no
-  prices; inventory-service has them and sees every order first, so it could reject one whose prices are not its own.
-- **An order without an email is announced to every connected customer**: `SseEmitterRegistry` sends an update without an
-  owner to all. The gateway always sets the email, so it needs a call that bypasses it. Send it to nobody instead.
-- **"Buy now" empties the cart**: the checkout clears the cart after every order, also one that did not come from it.
+- **A PaymentIntent from before 2026-10-22 can pay for a second order.** paymentdb records the intent since Flyway V4;
+  older rows have NULL, so payment-service does not know that the intent is used. The customer sees the id in
+  `GET /orders/my`, and the new order must cost exactly the same. Backfill `transaction.payment_intent_id` from
+  `orders.payment_intent_id` in orderdb, FAILED orders too (order 59). Two databases, so a script and not a migration.
+- **Two orders with one intent, handled at the same moment**: when one is rejected and refunded while the other is being
+  approved, the other is CONFIRMED with a refunded payment. It needs one of them on a retry topic, as the main topic is
+  handled one by one; an ERROR log says "check it by hand". Fix: record the intent before the refund, not after.
+- **The services' ports are published on the host** (`docker-compose.yml`, 8081 to 8087, and 8888 for the configuration),
+  and only the gateway checks who is calling: whoever reaches 8082 can create a product at any price. Check the host's
+  firewall, then bind them to 127.0.0.1 or remove them.
 - **`scripts/check-coverage.sh` accepts an old report**: after a build that failed early it reads the CSV of the build
   before. Delete the report first, or compare its time with the build's.
 - **HTTP/2 in front of shop-ui**: the public host negotiates HTTP/1.1 only (checked 2026-12-26), so all tabs of a browser

@@ -1,5 +1,5 @@
 import { AuditEventDto } from '../../core/services/audit.service';
-import { eventInstant, formatDuration, isCompensation, orderIdOf, sagaSummary, sinceStartMs } from './audit-events';
+import { cancellationReasonOf, eventInstant, formatDuration, isCompensation, orderIdOf, sagaSummary, sinceStartMs } from './audit-events';
 
 const event = (id: number, eventType: string, recordedAt: string, extra: Partial<AuditEventDto> = {}): AuditEventDto => ({
   id, eventType, recordedAt, createdAt: recordedAt.replace('Z', ''), userEmail: 'buyer@test.com',
@@ -79,5 +79,19 @@ describe('isCompensation and formatDuration', () => {
   it('milliseconds under a second, seconds above', () => {
     expect(formatDuration(400)).toBe('400 ms');
     expect(formatDuration(1500)).toBe('1.5 s');
+  });
+});
+
+describe('cancellationReasonOf', () => {
+  it('reads the reason from the payload of ORDER_CANCELLED only', () => {
+    const payload = '{"orderId":42,"status":"FAILED","reason":"PRICE_MISMATCH"}';
+    expect(cancellationReasonOf({ eventType: 'ORDER_CANCELLED', payload })).toBe('PRICE_MISMATCH');
+    expect(cancellationReasonOf({ eventType: 'PAYMENT_FAILED', payload })).toBeNull();
+  });
+
+  it('is null for an event from before the reason, or a payload that is not JSON', () => {
+    for (const payload of ['{"orderId":42,"status":"FAILED"}', '', 'null', 'not json', '{"reason":5}']) {
+      expect(cancellationReasonOf({ eventType: 'ORDER_CANCELLED', payload })).toBeNull();
+    }
   });
 });

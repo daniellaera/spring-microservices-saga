@@ -201,6 +201,37 @@ test('cart checkout: one intent for the cart, and the order is created from the 
   ]);
 });
 
+test('Buy now leaves the cart alone; a cart checkout empties it', async ({ page }) => {
+  await fakeStripe(page);
+  const api = await stubShopApi(page, { products: [IPAD] });
+  const clearedCarts: string[] = [];
+  page.on('request', request => request.method() === 'DELETE' && clearedCarts.push(new URL(request.url()).pathname));
+  await page.goto('/dashboard');
+  await setQuantity(page, '2');
+  await page.getByRole('button', { name: 'Add to cart' }).click();
+  const checkout = page.getByRole('button', { name: 'Checkout' });
+  await expect(checkout).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(checkout).toBeHidden();
+
+  await openPaymentForm(page);
+  await payNow(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect.poll(() => api.orderRequests.length).toBe(1);
+  await expect(page.getByTestId('current-order')).toHaveCount(1);
+  expect(clearedCarts).toEqual([]);
+
+  // still there after a reload, and still payable
+  await page.reload();
+  await page.locator('p-button[icon="pi pi-shopping-cart"], [aria-label*="cart" i]').first().click();
+  await checkout.click();
+  await expect(card(page)).toBeVisible();
+  await payNow(page).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect.poll(() => clearedCarts).toEqual(['/cart']);
+  expect(api.orderRequests).toHaveLength(2);
+});
+
 test('a session that ends takes the payment dialog with it, and the next customer gets an intent of their own', async ({ page }) => {
   const token = (exp: number) => `h.${Buffer.from(JSON.stringify({ sub: 'x', role: 'USER', exp })).toString('base64url')}.s`;
   await fakeStripe(page);

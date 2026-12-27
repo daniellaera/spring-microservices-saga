@@ -7,6 +7,7 @@ import com.daniellaera.sagae2e.support.ShopApi;
 import io.cucumber.java.en.Then;
 
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -25,6 +26,8 @@ public class AuditSteps {
 
     // The audit events are sent asynchronously: how long to keep checking that no further one shows up
     private static final Duration AUDIT_GRACE = Duration.ofSeconds(3);
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final ScenarioContext context;
     private final KafkaTraffic kafka = SagaEnvironment.get().kafka();
@@ -111,5 +114,15 @@ public class AuditSteps {
             assertThat(timeline).extracting(event -> Instant.parse(event.path("recordedAt").asString()))
                     .isSorted();
         });
+    }
+
+    @Then("the saga timeline gives {word} as the reason of the cancellation")
+    public void theSagaTimelineGivesTheReason(String reason) {
+        long orderId = context.orderId();
+        await().untilAsserted(() -> assertThat(shop.timeline(orderId))
+                .filteredOn(event -> event.path("eventType").asString().equals("ORDER_CANCELLED"))
+                .singleElement()
+                .satisfies(event -> assertThat(JSON.readTree(event.path("payload").asString()).path("reason").asString())
+                        .isEqualTo(reason)));
     }
 }

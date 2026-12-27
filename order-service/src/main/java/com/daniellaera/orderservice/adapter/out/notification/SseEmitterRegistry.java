@@ -38,10 +38,6 @@ public class SseEmitterRegistry {
         customers.sendTo(userEmail, new SseMessage("order-update", data));
     }
 
-    public void pushToAll(Object data) {
-        customers.sendToAll(new SseMessage("order-update", data));
-    }
-
     public void pushToAdmins(String eventName, Object data) {
         admins.sendToAll(new SseMessage(eventName, data));
     }

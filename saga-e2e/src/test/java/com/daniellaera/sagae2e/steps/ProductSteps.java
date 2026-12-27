@@ -4,6 +4,7 @@ import com.daniellaera.sagae2e.support.SagaEnvironment;
 import com.daniellaera.sagae2e.support.ShopApi;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
 import tools.jackson.databind.JsonNode;
 
 import java.math.BigDecimal;
@@ -42,6 +43,21 @@ public class ProductSteps {
     public void theShopDoesNotSell(String product) {
         // never created, and the scenario's unique name guarantees no other scenario created it either
         context.addProduct(product, new ScenarioContext.Product(0, context.uniqueName(product), PRICE));
+    }
+
+    /** Behind the product list's cache, which still shows the old price: there is no API to change a price. */
+    @When("the shop changes the price of {string} to {bigdecimal}")
+    public void theShopChangesThePrice(String product, BigDecimal price) {
+        SagaEnvironment.get().changePrice(context.product(product).id(), price);
+    }
+
+    @Then("the product list shows {string} priced {bigdecimal}")
+    public void theProductListShowsThePrice(String product, BigDecimal price) {
+        String name = context.product(product).name();
+        await().untilAsserted(() -> assertThat(shop.products())
+                .filteredOn(listed -> listed.path("name").asString().equals(name))
+                .singleElement()
+                .satisfies(listed -> assertThat(listed.path("price").decimalValue()).isEqualByComparingTo(price)));
     }
 
     @Then("{string} has {int} in stock")

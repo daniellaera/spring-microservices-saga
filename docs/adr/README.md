@@ -28,6 +28,7 @@ restates ADR 8; both are kept so that existing references stay valid.
 | 18 | [Per-order saga timeline from a correlation id on audit events](0018-saga-timeline-correlation-id.md) | 2026-10-25 | Accepted |
 | 19 | [Dashboard figures are aggregated by the services that own the data](0019-dashboard-read-model.md) | 2026-12-26 | Accepted |
 | 20 | [A live stream of all orders for admins, and several connections per user](0020-admin-order-stream.md) | 2026-12-26 | Accepted, extends 1 |
+| 21 | [The prices of an order are checked by inventory-service](0021-prices-are-checked-by-inventory.md) | 2026-12-27 | Accepted |
 
 Secrets management with Infisical was already recorded as ADR 6, so it has no new record.
 

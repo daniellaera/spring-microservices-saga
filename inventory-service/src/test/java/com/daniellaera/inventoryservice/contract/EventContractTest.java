@@ -11,6 +11,7 @@ import com.daniellaera.inventoryservice.adapter.out.messaging.KafkaInventoryResu
 import com.daniellaera.inventoryservice.adapter.out.messaging.TransactionAwareKafkaAuditTrail;
 import com.daniellaera.inventoryservice.domain.model.OrderLine;
 import com.daniellaera.inventoryservice.domain.model.Product;
+import com.daniellaera.inventoryservice.domain.model.RejectionReason;
 import com.daniellaera.inventoryservice.domain.model.ReservationDecision;
 import com.daniellaera.inventoryservice.domain.model.StockReservation;
 import com.daniellaera.inventoryservice.domain.port.in.ReserveStockCommand;
@@ -108,6 +109,15 @@ class EventContractTest {
                 new BigDecimal("179.00"), "buyer@test.com", null));
     }
 
+    // the reason this service gave comes back with the payment result; the compensation has no use for it
+    @Test
+    void paymentEvent_withAReason_isReadLikeOneWithout() {
+        String withReason = compact(fixture("payment-event-legacy-single-item.json")).replaceFirst("}$", ",\"reason\":\"PRICE_MISMATCH\"}");
+
+        assertThat(objectMapper.readValue(withReason, PaymentEvent.class)).isEqualTo(
+                objectMapper.readValue(fixture("payment-event-legacy-single-item.json"), PaymentEvent.class));
+    }
+
     // ─── inventory-topic ─────────────────────────────────────────────────────
 
     // The command is what the order listener makes of the input fixture, so the whole adapter path is pinned
@@ -123,6 +133,15 @@ class EventContractTest {
         resultPublisher().publish(commandFor("order-event-legacy-single-item.json"), ReservationDecision.REJECTED);
 
         assertInventoryResult("inventory-result-rejected.json");
+    }
+
+    // additive: the fixture above plus one field, last, which is left out when there is no reason
+    @Test
+    void inventoryResult_rejectedForAReason_hasTheReasonAsOneMoreField() throws Exception {
+        resultPublisher().publish(commandFor("order-event-legacy-single-item.json"), ReservationDecision.REJECTED,
+                RejectionReason.PRICE_MISMATCH);
+
+        assertInventoryResult("inventory-result-rejected-with-reason.json");
     }
 
     // ─── audit-topic ─────────────────────────────────────────────────────────

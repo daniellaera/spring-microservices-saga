@@ -33,7 +33,8 @@ public class KafkaAuditTrail implements AuditTrail {
     @Async
     @Override
     public void paymentResultApplied(Order order, PaymentResult result) {
-        publish(order.status() == OrderStatus.CONFIRMED ? "ORDER_CONFIRMED" : "ORDER_CANCELLED", order, () -> result);
+        publish(order.status() == OrderStatus.CONFIRMED ? "ORDER_CONFIRMED" : "ORDER_CANCELLED", order,
+                () -> PaymentResultAuditPayload.of(result));
     }
 
     @Async

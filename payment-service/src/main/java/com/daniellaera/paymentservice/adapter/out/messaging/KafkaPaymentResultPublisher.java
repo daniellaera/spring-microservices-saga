@@ -31,6 +31,7 @@ public class KafkaPaymentResultPublisher implements PaymentResultPublisher {
                 .map(item -> new OrderItemEvent(item.productName(), item.quantity(), item.price(), item.totalAmount()))
                 .toList();
         return new PaymentEvent(result.orderId(), result.productName(), result.quantity(), status.name(),
-                result.price(), result.totalAmount(), result.userEmail(), items);
+                result.price(), result.totalAmount(), result.userEmail(), items,
+                status == PaymentStatus.FAILED ? result.reason() : null);
     }
 }

@@ -71,6 +71,12 @@ class EmailContractTest {
         assertEmails("payment-failed.json", "emails-payment-failed.json");
     }
 
+    // payment-service adds the reason of a rejected order (ADR 21): the email is the one of before
+    @Test
+    void cancelledOrder_withAReasonThisServiceDoesNotKnow() throws Exception {
+        assertEmails("payment-failed-with-reason.json", "emails-payment-failed.json");
+    }
+
     @Test
     void orderWithoutEmail_andUnknownStatus_sendNothing() throws Exception {
         assertEmails("payment-success-without-email.json", "emails-none.json");

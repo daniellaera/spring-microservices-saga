@@ -1,8 +1,10 @@
 package com.daniellaera.inventoryservice.application;
 
 import com.daniellaera.inventoryservice.domain.model.OrderLine;
+import com.daniellaera.inventoryservice.domain.model.OrderPriceCheck;
 import com.daniellaera.inventoryservice.domain.model.Product;
-import com.daniellaera.inventoryservice.domain.model.ReservationDecision;
+import com.daniellaera.inventoryservice.domain.model.RejectionReason;
+import com.daniellaera.inventoryservice.domain.model.ReservationOutcome;
 import com.daniellaera.inventoryservice.domain.model.StockReservation;
 import com.daniellaera.inventoryservice.domain.model.UnknownProductException;
 import com.daniellaera.inventoryservice.domain.port.in.ReserveStockCommand;
@@ -18,10 +20,11 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * The transactional part of a reservation: product resolution, stock check, reservation inserts and
+ * The transactional part of a reservation: product resolution, price check, stock check, reservation inserts and
  * deductions either all commit or all roll back. A separate bean from ReserveStockService so that the
  * transactional proxy applies (no self-invocation).
  */
@@ -43,7 +46,7 @@ public class StockReserver {
     }
 
     @Transactional
-    public ReservationDecision reserve(ReserveStockCommand command) {
+    public ReservationOutcome reserve(ReserveStockCommand command) {
         List<OrderLine> lines = command.lines();
         log.info("=== Inventory: received order {} with {} item(s)", command.orderId(), lines.size());
 
@@ -56,11 +59,24 @@ public class StockReserver {
                     .orElseThrow(() -> new UnknownProductException(name)));
         }
 
+        // under the lock, so a price can't change between this check and the reservation
+        Optional<RejectionReason> wrongPrice = OrderPriceCheck.check(lines, command.totalAmount(), productsByName);
+        if (wrongPrice.isPresent()) {
+            log.warn("=== Inventory: orderId {} is not what the shop sells ({}): total {}, lines {}, shop prices {} — "
+                    + "REJECTING order", command.orderId(), wrongPrice.get(), command.totalAmount(), lines,
+                    productsByName.values().stream().map(p -> p.name() + "=" + p.price()).toList());
+            if (wrongPrice.get() == RejectionReason.PRICE_MISMATCH) {
+                // the customer may have seen a cached list from before a price change: the next one has the new price
+                productListCache.invalidate();
+            }
+            return ReservationOutcome.rejected(wrongPrice.get());
+        }
+
         boolean sufficientStock = lines.stream()
                 .allMatch(line -> productsByName.get(line.productName()).canReserve(line.quantity()));
         if (!sufficientStock) {
             log.warn("=== Inventory: insufficient stock for orderId {} — REJECTING order", command.orderId());
-            return ReservationDecision.REJECTED;
+            return ReservationOutcome.rejected(RejectionReason.INSUFFICIENT_STOCK);
         }
 
         for (OrderLine line : lines) {
@@ -78,7 +94,7 @@ public class StockReserver {
         // invalidated only once the transaction has committed
         productListCache.invalidate();
         log.info("=== Inventory: stock reserved for orderId {}", command.orderId());
-        return ReservationDecision.APPROVED;
+        return ReservationOutcome.approved();
     }
 
     static List<String> inNameOrder(Stream<String> productNames) {

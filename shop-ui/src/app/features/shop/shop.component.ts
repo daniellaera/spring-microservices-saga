@@ -10,6 +10,7 @@ import { OrderDto, OrderService, PagedResponse } from '../../core/services/order
 import { ProductDto, ProductService } from '../../core/services/product.service';
 import { handleHttpError } from '../../core/utils/error-handler.util';
 import { Block } from '../../shared/block';
+import { withReason } from '../../shared/cancellation';
 import { withStatus } from '../../shared/ended-orders';
 import { OrderDetailsComponent } from '../../shared/order-details.component';
 import { PanelComponent } from '../../shared/panel.component';
@@ -52,7 +53,10 @@ export class ShopComponent {
   private readonly followed = signal<OrderDto[]>([]);
   private readonly dismissed = new Set<number>();
   private readonly ended = signal<ReadonlyMap<number, string>>(new Map());
-  protected readonly current = computed(() => this.followed().map(order => withStatus(order, this.ended())));
+  // the stream only tells the status; the reason of a cancellation comes with the order itself
+  private readonly reasons = signal<ReadonlyMap<number, string>>(new Map());
+  protected readonly current = computed(() =>
+    this.followed().map(order => withReason(withStatus(order, this.ended()), this.reasons())));
   protected readonly myOrders = computed(() => {
     const list = this.orders.data();
     return list && { ...list, content: list.content.map(order => withStatus(order, this.ended())) };
@@ -80,7 +84,7 @@ export class ShopComponent {
       window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
     this.stream.events.pipe(takeUntilDestroyed()).subscribe(event => this.end(event.orderId, event.status));
-    inject(OrderTracker).settled.pipe(takeUntilDestroyed()).subscribe(order => this.end(order.id, order.status));
+    inject(OrderTracker).settled.pipe(takeUntilDestroyed()).subscribe(order => this.end(order.id, order.status, order.cancellationReason));
     this.stream.recovered.pipe(takeUntilDestroyed()).subscribe(() => this.catchUp());
     // the first list was asked for before the stream was there: an order may have ended in between
     effect(() => {
@@ -94,7 +98,7 @@ export class ShopComponent {
     this.loadOrders(this.page);
     // an order that ended meanwhile may be on another page of the list
     this.current().filter(order => order.status === 'PENDING').forEach(({ id }) =>
-      this.orderService.getOrderById(id).pipe(take(1)).subscribe({ next: o => this.end(o.id, o.status), error: () => {} }));
+      this.orderService.getOrderById(id).pipe(take(1)).subscribe({ next: o => this.end(o.id, o.status, o.cancellationReason), error: () => {} }));
   }
 
   protected loadOrders(page = 0): void {
@@ -107,7 +111,8 @@ export class ShopComponent {
     this.products.load(this.productService.getAll());
   }
 
-  private end(id: number, status: string): void {
+  private end(id: number, status: string, reason?: string): void {
+    if (reason) this.reasons.update(reasons => new Map(reasons).set(id, reason));
     if (status === 'PENDING' || this.ended().get(id) === status) return;
     this.ended.update(ended => new Map(ended).set(id, status));
     // its stock is taken now, or given back

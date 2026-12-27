@@ -10,6 +10,7 @@ import com.daniellaera.paymentservice.domain.port.out.PaymentGateway;
 import com.stripe.exception.ApiConnectionException;
 import com.stripe.exception.RateLimitException;
 import com.stripe.exception.StripeException;
+import com.stripe.model.Charge;
 import com.stripe.model.PaymentIntent;
 import com.stripe.model.Refund;
 import com.stripe.net.RequestOptions;
@@ -59,7 +60,13 @@ public class StripePaymentGateway implements PaymentGateway {
             PaymentIntent intent = PaymentIntent.retrieve(intentId);
             log.info("=== Stripe: PaymentIntent {} status: {} amount: {} {}", intentId, intent.getStatus(),
                     intent.getAmount(), intent.getCurrency());
-            return Optional.of(new IntentVerification(intent.getStatus(), intent.getAmount(), intent.getCurrency()));
+            if (!intentId.equals(intent.getId())) {
+                // an intent pays for one order at most, which is enforced on this id
+                log.error("=== Stripe: asked for PaymentIntent {}, got {}", intentId, intent.getId());
+                return Optional.empty();
+            }
+            return Optional.of(new IntentVerification(intent.getStatus(), intent.getAmount(), intent.getCurrency(),
+                    moneyWentBack(intent)));
         } catch (StripeException e) {
             if (isTemporary(e)) {
                 log.warn("=== Stripe: could not retrieve PaymentIntent {} for now: {}", intentId, e.getMessage());
@@ -90,6 +97,21 @@ public class StripePaymentGateway implements PaymentGateway {
             log.error("=== Stripe: refund of PaymentIntent {} refused: {}", intentId, e.getMessage());
             throw new PaymentRefundRefusedException(intentId, e.getCode(), e.getMessage());
         }
+    }
+
+    // Only the charge tells: refunded by hand in the dashboard, or disputed by the customer's bank
+    private static boolean moneyWentBack(PaymentIntent intent) throws StripeException {
+        if (!"succeeded".equals(intent.getStatus()) || intent.getLatestCharge() == null) {
+            return false;
+        }
+        Charge charge = Charge.retrieve(intent.getLatestCharge());
+        boolean wentBack = Boolean.TRUE.equals(charge.getRefunded()) || Boolean.TRUE.equals(charge.getDisputed())
+                || charge.getAmountRefunded() != null && charge.getAmountRefunded() > 0;
+        if (wentBack) {
+            log.warn("=== Stripe: PaymentIntent {} pays for nothing any more: {} of {} refunded, disputed: {}",
+                    intent.getId(), charge.getAmountRefunded(), charge.getAmount(), charge.getDisputed());
+        }
+        return wentBack;
     }
 
     // Worth retrying: no answer at all, rate limited, or a server error. Any other 4xx is a refusal.

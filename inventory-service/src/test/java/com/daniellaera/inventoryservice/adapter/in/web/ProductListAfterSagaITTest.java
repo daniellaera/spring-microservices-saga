@@ -102,6 +102,29 @@ class ProductListAfterSagaITTest {
         assertThat(lampInTheList()).isEqualTo(10);
     }
 
+    @Test
+    void orderAtAnOldPrice_isRejectedAndTheListShowsTheNewPrice() throws Exception {
+        assertThat(lampPriceInTheList()).isEqualByComparingTo("25.00");
+        ProductJpaEntity lamp = productRepository.findByName("Lamp").orElseThrow();
+        lamp.setPrice(new BigDecimal("30.00"));
+        productRepository.save(lamp);
+        assertThat(lampPriceInTheList()).as("cached").isEqualByComparingTo("25.00");
+
+        orderEventListener.consumeOrder(objectMapper.writeValueAsString(new OrderEvent(702L, "Lamp", 2,
+                new BigDecimal("25.00"), new BigDecimal("50.00"), "user@test.com", "pi_702", null)));
+
+        assertThat(lampPriceInTheList()).isEqualByComparingTo("30.00");
+        assertThat(lampInTheList()).isEqualTo(10);
+    }
+
+    private BigDecimal lampPriceInTheList() {
+        return catalog.getAllProducts().stream()
+                .filter(product -> product.name().equals("Lamp"))
+                .map(ProductDTO::price)
+                .findFirst()
+                .orElseThrow();
+    }
+
     private int lampInTheList() {
         return catalog.getAllProducts().stream()
                 .filter(product -> product.name().equals("Lamp"))

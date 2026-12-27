@@ -96,7 +96,8 @@ public class FakePaymentGateway implements PaymentGateway {
             unavailableAnswers--;
             throw new PaymentGatewayUnavailableException("Stripe unavailable: 503", null);
         }
-        return Optional.ofNullable(intents.get(intentId));
+        return Optional.ofNullable(intents.get(intentId)).map(i ->
+                new IntentVerification(i.status(), i.amountMinor(), i.currency(), alreadyRefunded.contains(intentId)));
     }
 
     // Like Stripe: the same idempotency key gets the same refund back

@@ -72,6 +72,16 @@ class KafkaPaymentResultPublisherTest {
                 .hasMessage("broker down");
     }
 
+    // a payment recorded as made stays made, whatever a later delivery of the inventory result says
+    @Test
+    void aSuccessfulPayment_neverHasAReason() {
+        InventoryResult rejected = new InventoryResult(5L, "REJECTED", "MacBook Pro", 0, BigDecimal.TEN, BigDecimal.TEN,
+                "user@test.com", "pi_1", null, "PRICE_MISMATCH");
+
+        assertThat(KafkaPaymentResultPublisher.toEvent(rejected, PaymentStatus.SUCCESS).reason()).isNull();
+        assertThat(KafkaPaymentResultPublisher.toEvent(rejected, PaymentStatus.FAILED).reason()).isEqualTo("PRICE_MISMATCH");
+    }
+
     private static InventoryResult result(List<InventoryResult.Item> items) {
         return new InventoryResult(5L, "APPROVED", "MacBook Pro", 1, BigDecimal.TEN, BigDecimal.TEN, "user@test.com",
                 "pi_1", items);

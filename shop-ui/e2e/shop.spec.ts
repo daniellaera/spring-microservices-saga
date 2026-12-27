@@ -88,6 +88,28 @@ test('an order already pending is followed too, and the live stream ends it', as
   await expect(myOrders(page).first()).toContainText('Cancelled');
 });
 
+test('a price that changed before the payment: cancelled, refunded, and the new price is on the page', async ({ page }) => {
+  let status = 'PENDING';
+  const cancelled = () => status === 'CANCELLED' ? { cancellationReason: 'PRICE_MISMATCH' } : {};
+  await answer(page, '/orders/101', () => ({ body: order(101, status, cancelled()) }));
+  await answer(page, '/products', () => ({ body: [status === 'CANCELLED' ? { ...IPAD, price: 899.99 } : IPAD] }));
+  await page.goto('/dashboard');
+  const ipad = page.getByRole('article', { name: 'iPad Pro' });
+  await expect(ipad).toContainText('799.99');
+  await ipad.getByRole('button', { name: 'Buy now' }).click();
+  await page.getByRole('button', { name: 'Pay now' }).click();
+  await expect(current(page)).toContainText('Order 101');
+
+  status = 'CANCELLED';
+  const why = 'The price of a product had changed by the time you paid. The order was cancelled and your payment is refunded in full.';
+  await expect(current(page).getByTestId('why-cancelled')).toContainText(why, { timeout: 8000 });
+  await expect(page.locator('p-toast')).toContainText(why);
+  await expect(ipad).toContainText('899.99');
+
+  await current(page).getByRole('button', { name: 'Details of order 101' }).click();
+  await expect(page.getByRole('dialog', { name: 'Order 101' }).getByTestId('why-cancelled')).toContainText(why);
+});
+
 test('my orders: pages, and the details without anything of the audit trail', async ({ page }) => {
   const audit: string[] = [];
   page.on('request', request => request.url().includes('/audit') && audit.push(request.url()));

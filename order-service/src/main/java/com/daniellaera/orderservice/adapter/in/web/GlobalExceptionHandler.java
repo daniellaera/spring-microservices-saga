@@ -2,6 +2,7 @@ package com.daniellaera.orderservice.adapter.in.web;
 
 import com.daniellaera.orderservice.adapter.in.web.dto.ErrorResponse;
 import com.daniellaera.orderservice.domain.model.EmptyOrderException;
+import com.daniellaera.orderservice.domain.model.InvalidOrderItemException;
 import com.daniellaera.orderservice.domain.model.InvalidPeriodException;
 import com.daniellaera.orderservice.domain.model.OrderAccessDeniedException;
 import com.daniellaera.orderservice.domain.model.OrderNotFoundException;
@@ -57,6 +58,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleEmptyOrder(EmptyOrderException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(400, ex.getMessage()));
+    }
+
+    @ExceptionHandler(InvalidOrderItemException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidItem(InvalidOrderItemException ex) {
+        return badRequest(ex.getMessage());
     }
 
     @ExceptionHandler(InvalidPeriodException.class)

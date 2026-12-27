@@ -33,7 +33,7 @@ public final class OrderWebMapper {
                 .toList();
 
         return new OrderDTO(o.id(), o.productName(), o.quantity(), o.price(), o.totalAmount(), o.status(),
-                o.userEmail(), o.createdAt(), o.paymentIntentId(), items, placedAt(o));
+                o.userEmail(), o.createdAt(), o.paymentIntentId(), items, placedAt(o), o.cancellationReason());
     }
 
     // createdAt is UTC, without an offset

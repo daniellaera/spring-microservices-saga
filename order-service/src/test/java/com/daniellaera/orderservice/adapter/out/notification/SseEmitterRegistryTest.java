@@ -87,7 +87,7 @@ class SseEmitterRegistryTest {
         await().untilAsserted(() -> assertThat(sent).containsExactly("event:order-placed data:for-admins"));
 
         recording.pushToUser("admin@test.com", "admin's own order"); // no customer stream open
-        recording.pushToAll("for-customers");
+        recording.pushToUser("customer@test.com", "for-customers");
         await().untilAsserted(() -> assertThat(sent).containsExactly("event:order-placed data:for-admins",
                 "event:order-update data:for-customers"));
     }
@@ -177,18 +177,6 @@ class SseEmitterRegistryTest {
         assertThat(registryWithDeadEmitters.totalConnections()).isEqualTo(1);
 
         registryWithDeadEmitters.pushToUser("user@test.com", "payload");
-
-        await().untilAsserted(() -> assertThat(registryWithDeadEmitters.totalConnections()).isEqualTo(0));
-    }
-
-    @Test
-    void pushToAll_sendsToAllConnectedUsers() {
-        registryWithDeadEmitters.register("user1@test.com");
-        registryWithDeadEmitters.register("user2@test.com");
-        assertThat(registryWithDeadEmitters.totalConnections()).isEqualTo(2);
-
-        // All emitters fail on send — all get cleaned up.
-        registryWithDeadEmitters.pushToAll("payload");
 
         await().untilAsserted(() -> assertThat(registryWithDeadEmitters.totalConnections()).isEqualTo(0));
     }

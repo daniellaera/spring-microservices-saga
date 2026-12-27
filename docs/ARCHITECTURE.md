@@ -106,7 +106,7 @@ The script generates a bcrypt hash and inserts the admin directly into `authdb` 
 POST /orders
   └── order-service        → saves order (PENDING) + OutboxEvent (atomic)
         └── [orders-topic]
-              └── inventory-service  → validates stock → reserves quantity
+              └── inventory-service  → checks prices and stock → reserves quantity
                     └── [inventory-topic]
                           └── payment-service  → verifies Stripe PaymentIntent
                                 └── [payment-topic]
@@ -115,6 +115,7 @@ POST /orders
 ```
 
 **Compensation (failure path):**
+- If a price is not the shop's, or stock is short → `inventory-topic` carries `REJECTED` with the reason ([ADR 21](adr/0021-prices-are-checked-by-inventory.md))
 - If payment verification fails → `payment-topic` carries `FAILED` status
 - `inventory-service` restores reserved stock
 - `order-service` marks order FAILED

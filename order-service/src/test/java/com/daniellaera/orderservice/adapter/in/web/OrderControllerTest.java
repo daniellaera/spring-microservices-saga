@@ -9,6 +9,7 @@ import com.daniellaera.orderservice.domain.model.PageResult;
 import com.daniellaera.orderservice.domain.port.in.GetOrderQuery;
 import com.daniellaera.orderservice.domain.port.in.ListOrdersQuery;
 import com.daniellaera.orderservice.domain.port.in.PlaceOrderUseCase;
+import com.daniellaera.orderservice.domain.port.in.Requester;
 import com.daniellaera.orderservice.adapter.out.notification.SseEmitterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,6 +104,22 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].userEmail").value("user1@test.com"))
                 .andExpect(jsonPath("$.content[1].userEmail").value("user2@test.com"));
+    }
+
+    // additive: an order without a reason is answered as before
+    @Test
+    void cancelledOrder_saysWhy_onlyWhenItIsKnown() throws Exception {
+        Requester customer = new Requester("user@test.com", false);
+        when(getOrderQuery.getOrder(7L, customer)).thenReturn(Order.restore(7L, "user@test.com", "pi_7", OrderStatus.CANCELLED,
+                BigDecimal.ONE, null, "iPhone", 1, BigDecimal.ONE, List.of(), "PRICE_MISMATCH"));
+        when(getOrderQuery.getOrder(8L, customer))
+                .thenReturn(order(8L, "iPhone", BigDecimal.ONE, OrderStatus.CANCELLED, "user@test.com"));
+
+        mockMvc.perform(get("/orders/7").header("X-User-Email", "user@test.com"))
+                .andExpect(jsonPath("$.cancellationReason").value("PRICE_MISMATCH"));
+        mockMvc.perform(get("/orders/8").header("X-User-Email", "user@test.com"))
+                .andExpect(jsonPath("$.status").value("CANCELLED"))
+                .andExpect(jsonPath("$.cancellationReason").doesNotHaveJsonPath());
     }
 
     @Test
