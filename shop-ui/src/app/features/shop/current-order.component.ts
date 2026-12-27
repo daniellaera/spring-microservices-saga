@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { OrderDto } from '../../core/services/order.service';
+import { whyCancelled } from '../../shared/cancellation';
 import { placedAt } from '../../shared/format';
 import { DateTimePipe, MoneyPipe } from '../../shared/format.pipes';
 import { productsOf } from './orders-in-view';
@@ -40,7 +41,7 @@ const SLOW_AFTER_MS = 5 * 60_000;
         <p>This is taking longer than usual. The result will show here as soon as it is known.</p>
       }
       @if (ended() && !confirmed()) {
-        <p>This order could not be completed: a product was out of stock, or the payment was not accepted.</p>
+        <p data-testid="why-cancelled">{{ whyCancelled(order()) }}</p>
       }
     </section>
   `
@@ -51,6 +52,7 @@ export class CurrentOrderComponent {
   readonly dismissed = output<void>();
 
   protected readonly placedAt = placedAt;
+  protected readonly whyCancelled = whyCancelled;
   protected readonly products = computed(() => productsOf(this.order()));
   protected readonly ended = computed(() => this.order().status !== 'PENDING');
   protected readonly confirmed = computed(() => this.order().status === 'CONFIRMED');

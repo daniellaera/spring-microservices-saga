@@ -4,11 +4,15 @@
       <app-order-status [status]="details.status" />
       <strong class="num">{{ details.totalAmount | money }}</strong>
     </div>
+    @if (details.status === 'CANCELLED' && details.cancellationReason && !admin()) {
+      <p data-testid="why-cancelled">{{ whyCancelled(details) }}</p>
+    }
     <dl>
       <dt>Placed</dt><dd>{{ placedAt(details) | dateTime: 'long' }}</dd>
       @if (admin()) {
         <dt>Customer</dt><dd>{{ details.userEmail || 'Unknown' }}</dd>
         <dt>Payment</dt><dd class="code">{{ details.paymentIntentId || 'None recorded' }}</dd>
+        @if (details.cancellationReason) { <dt>Cancelled</dt><dd class="code">{{ details.cancellationReason }}</dd> }
       }
     </dl>
     <h3>Items</h3>

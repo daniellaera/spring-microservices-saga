@@ -23,6 +23,8 @@ export interface OrderDto {
   placedAt?: string;
   paymentIntentId?: string;
   items: OrderItemDto[];
+  // why inventory-service rejected it; absent otherwise
+  cancellationReason?: string;
 }
 
 export interface PagedResponse<T> {

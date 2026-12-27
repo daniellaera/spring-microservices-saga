@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { NotificationService } from './notification.service';
 import { OrderStreamService } from './order-stream.service';
 import { OrderDto, OrderService } from './order.service';
+import { whyCancelled } from '../../shared/cancellation';
 
 const POLL_INTERVAL_MS = 2000;
 // polling only stands in for the stream: it gives up on an order that stays pending
@@ -56,8 +57,9 @@ export class OrderTracker {
     const title = confirmed ? 'Order confirmed' : 'Order cancelled';
     const message = confirmed
       ? `${order.productName} has been confirmed.`
+      : order.cancellationReason ? whyCancelled(order)
       : `${order.productName} could not be processed. The order was cancelled.`;
-    this.messages.add({ severity: confirmed ? 'success' : 'error', summary: title, detail: message, life: 6000 });
+    this.messages.add({ severity: confirmed ? 'success' : 'error', summary: title, detail: message, life: order.cancellationReason ? 12_000 : 6000 });
     this.notifications.add({ type: confirmed ? 'success' : 'error', title, message, orderId: order.id });
   }
 }

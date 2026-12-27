@@ -68,6 +68,18 @@ test.describe('in New York', () => {
   });
 });
 
+test('an order inventory rejected says why, on the event that cancelled it', async ({ page }) => {
+  const [created, refund, cancelled] = refunded;
+  const payload = JSON.stringify({ orderId: 44, status: 'FAILED', reason: 'PRICE_MISMATCH' });
+  await stubAuditApi(page, { events: [created, refund, { ...cancelled, payload }] });
+
+  await page.goto('/audit/orders/44');
+
+  await expect(page.getByTestId('timeline-event-reason')).toHaveText(['Reason: PRICE_MISMATCH']);
+  await expect(page.getByTestId('timeline-event').last()).toContainText('ORDER_CANCELLED');
+  await expect(page.getByTestId('timeline-event').last()).toContainText('Reason: PRICE_MISMATCH');
+});
+
 test('a failed payment: the compensation gives the stock back and cancels the order', async ({ page }) => {
   await stubAuditApi(page, { events: compensated });
 

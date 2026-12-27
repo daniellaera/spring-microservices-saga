@@ -5,7 +5,7 @@ import { TagModule } from 'primeng/tag';
 import { TimelineModule } from 'primeng/timeline';
 import { AuditEventDto } from '../core/services/audit.service';
 import {
-  AuditSeverity, auditSeverity, eventInstant, formatDuration, isCompensation, sagaSummary, sinceStartMs
+  AuditSeverity, auditSeverity, cancellationReasonOf, eventInstant, formatDuration, isCompensation, sagaSummary, sinceStartMs
 } from '../features/audit/audit-events';
 
 /** The events of one order's saga, oldest first: on its own page, and in the details of an order. */
@@ -48,6 +48,7 @@ import {
             <time [attr.datetime]="instantOf(event)" data-testid="timeline-event-time">{{ instantOf(event) | date:'yyyy-MM-dd HH:mm:ss.SSS' }}</time>
             <span class="quiet" data-testid="timeline-event-offset">&ngsp;{{ sinceStart(event) }}</span>
           </div>
+          @if (reasonOf(event); as reason) { <div data-testid="timeline-event-reason">Reason: <code>{{ reason }}</code></div> }
           <p-button [text]="true" size="small" [label]="expanded().has(event.id) ? 'Hide payload' : 'Payload'"
                     [icon]="expanded().has(event.id) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" (onClick)="toggle(event)" />
           @if (expanded().has(event.id)) { <pre class="inset">{{ formatPayload(event.payload) }}</pre> }
@@ -67,6 +68,7 @@ export class SagaTimelineComponent {
   protected readonly severity = auditSeverity;
   protected readonly isCompensation = isCompensation;
   protected readonly instantOf = eventInstant;
+  protected readonly reasonOf = cancellationReasonOf;
   protected readonly formatDuration = formatDuration;
 
   protected toggle(event: AuditEventDto): void {

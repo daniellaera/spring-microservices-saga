@@ -37,6 +37,17 @@ export function isCompensation(eventType: string): boolean {
   return COMPENSATION_EVENTS.has(eventType);
 }
 
+/** Why an order was cancelled (inventory-service's RejectionReason), from the payload of its ORDER_CANCELLED event. */
+export function cancellationReasonOf(event: Pick<AuditEventDto, 'eventType' | 'payload'>): string | null {
+  if (event.eventType !== 'ORDER_CANCELLED') return null;
+  try {
+    const reason = JSON.parse(event.payload)?.reason;
+    return typeof reason === 'string' && reason ? reason : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The event's instant as ISO-8601 with its offset, which DatePipe shows in the browser's time zone. Before
  * recordedAt existed, createdAt (UTC, sent without an offset) would have been read as local time.

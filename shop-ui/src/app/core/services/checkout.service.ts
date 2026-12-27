@@ -168,11 +168,14 @@ export class CheckoutService {
       next: order => {
         this.close();
         this.placed.next(order);
-        this.cart.clearCart().pipe(take(1)).subscribe({
-          error: () => this.messages.add({
-            severity: 'error', summary: 'Cart not cleared', detail: 'Order placed, but cart could not be cleared', life: 3000
-          })
-        });
+        // "Buy now" bought one product: what is in the cart is still to be bought
+        if (fromCart) {
+          this.cart.clearCart().pipe(take(1)).subscribe({
+            error: () => this.messages.add({
+              severity: 'error', summary: 'Cart not cleared', detail: 'Order placed, but cart could not be cleared', life: 3000
+            })
+          });
+        }
         this.cart.cartVisible.set(false);
         this.messages.add({
           severity: 'info',

@@ -4,6 +4,7 @@ import { ButtonModule } from 'primeng/button';
 import { AuditEventDto, AuditService } from '../core/services/audit.service';
 import { OrderDto, OrderService } from '../core/services/order.service';
 import { Block } from './block';
+import { whyCancelled } from './cancellation';
 import { placedAt } from './format';
 import { DateTimePipe, MoneyPipe } from './format.pipes';
 import { OrderStatusComponent } from './order-status.component';
@@ -32,6 +33,7 @@ export class OrderDetailsComponent {
   protected readonly order = new Block<OrderDto>();
   protected readonly events = new Block<AuditEventDto[]>();
   protected readonly placedAt = placedAt;
+  protected readonly whyCancelled = whyCancelled;
 
   // the block keeps the last order: it is not the one asked for until that has answered
   protected readonly shown = computed(() => {
