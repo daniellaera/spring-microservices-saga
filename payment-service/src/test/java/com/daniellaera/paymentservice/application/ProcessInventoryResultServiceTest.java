@@ -389,6 +389,22 @@ class ProcessInventoryResultServiceTest {
         assertThat(auditTrail.refundFailed()).isEmpty();
     }
 
+    // paid, never ordered, refunded by support, then ordered with the same intent: goods and money
+    @Test
+    void approvedWithAnIntentRefundedByHand_isAFailure() {
+        gateway.givenIntent("pi_789", "succeeded", 129_999L, "eur");
+        gateway.refundedOutsideTheShop("pi_789");
+
+        service.process(approved(4L, "pi_789", null));
+
+        assertThat(transactions.findByOrderId(4L)).hasValueSatisfying(t -> {
+            assertThat(t.status()).isEqualTo(PaymentStatus.FAILED);
+            assertThat(t.refundId()).isEqualTo(PaymentRefund.ALREADY_REFUNDED);
+        });
+        assertThat(publisher.published()).singleElement()
+                .satisfies(published -> assertThat(published.status()).isEqualTo(PaymentStatus.FAILED));
+    }
+
     @Test
     void refundRefused_isAFailure_auditedForAManualRefund_andKeepsTheIntent() {
         gateway.givenIntent("pi_789", "succeeded", 129_999L, "eur");

@@ -71,6 +71,8 @@ All notable changes to this project are documented here. The format follows
   the total with its own prices before it reserves anything; another price, a total that does not add up, a quantity below
   one, the same product twice, or an event without prices rejects the order, which is cancelled and refunded
   ([ADR 21](docs/adr/0021-prices-are-checked-by-inventory.md)).
+- **A payment refunded by hand, or disputed, could still pay for an order**: Stripe reports its intent as `succeeded`.
+  payment-service reads the charge as well.
 - **"Buy now" emptied the cart.** Only a cart checkout does.
 - **An order without an email was announced to every connected customer.** Only admins see it.
 - The same product on two lines of a request left a paid order PENDING, and an order without a price was a 500 (now 400).

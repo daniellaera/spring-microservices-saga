@@ -36,6 +36,10 @@ checked, passed on in the inventory result. Together: paid = total = sum of the 
 `POST /payments/create-intent` stays free in its amount. It decides what is charged, not what it buys: an intent for another
 amount pays for no order and is refunded.
 
+**An intent whose money went back pays for nothing.** Stripe keeps reporting it as `succeeded` for its original amount, so
+payment-service also reads its charge: refunded, in part or in full, or disputed, and the order fails. An answer about
+another intent id than the one asked for does not count either.
+
 **The reason goes with the result.** The events on `inventory-topic` and `payment-topic`, the ORDER_CANCELLED audit payload
 and `GET /orders/{id}` (`cancellationReason`) have one new optional field, last, and left out when there is no reason.
 Without one they are byte-identical to before; the existing contract fixtures did not change.
@@ -75,6 +79,9 @@ above zero.
 - **Deploy order:** none is needed for correctness, since an unknown or missing `reason` is ignored. inventory-service is
   the one that closes the hole. Flyway V9 (`orders.cancellation_reason`, nullable) runs with order-service, and the
   previous image runs on it.
+- Verifying a payment takes one more call to Stripe, to read the charge.
+- Known and not closed, in the BACKLOG: intents recorded before Flyway V4 of paymentdb, and two orders with one intent
+  handled at the same moment, one of which is refunded.
 - Not taken: prices in order-service (a copy that can be stale, or a synchronous call in a saga that has none), and
   create-intent computing the amount itself (payment-service would need the prices too, and the check at the reservation
   would still be needed, because the price can change after it).

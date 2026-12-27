@@ -18,6 +18,9 @@ import com.stripe.Stripe;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -170,6 +173,52 @@ class StripeGatewayITTest {
         assertThat(request.getMethod().getName()).isEqualTo("GET");
         assertThat(request.getUrl()).isEqualTo("/v1/payment_intents/pi_wm_3");
         assertThat(request.getHeader("Authorization")).isEqualTo("Bearer sk_test_wiremock");
+    }
+
+    // Stripe still reports such an intent as "succeeded", for its original amount: it paid for an order anyway
+    @ParameterizedTest
+    @CsvSource({
+            "0,      false, false, true",
+            "139979, true,  false, false",
+            "1,      false, false, false",
+            "0,      false, true,  false"
+    })
+    void verifyIntent_paysOnlyWhileTheMoneyIsStillThere(long amountRefunded, boolean refunded, boolean disputed, boolean pays) {
+        stubSucceededWithCharge("pi_wm_charged", "pi_wm_charged");
+        stripe.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/charges/ch_wm_1")).willReturn(WireMock.aResponse()
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"id\":\"ch_wm_1\",\"object\":\"charge\",\"amount\":139979,\"amount_refunded\":" + amountRefunded
+                        + ",\"refunded\":" + refunded + ",\"disputed\":" + disputed + "}")));
+
+        assertThat(gateway.verifyIntent("pi_wm_charged")).hasValueSatisfying(intent -> {
+            assertThat(intent.succeeded()).isTrue();
+            assertThat(intent.pays(new BigDecimal("1399.79"), "eur")).isEqualTo(pays);
+        });
+    }
+
+    @Test
+    void verifyIntent_chargeUnavailable_isTemporary() {
+        stubSucceededWithCharge("pi_wm_charged", "pi_wm_charged");
+        stripe.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/charges/ch_wm_1")).willReturn(WireMock.aResponse()
+                .withStatus(500).withHeader("Content-Type", "application/json").withBody("{\"error\":{\"type\":\"api_error\"}}")));
+
+        assertThatThrownBy(() -> gateway.verifyIntent("pi_wm_charged"))
+                .isInstanceOf(PaymentGatewayUnavailableException.class);
+    }
+
+    // one order per intent is enforced on the id the customer sent: it has to be the intent's own
+    @Test
+    void verifyIntent_answeredWithAnotherId_isEmpty() {
+        stubSucceededWithCharge("PI_wm_alias", "pi_wm_alias");
+
+        assertThat(gateway.verifyIntent("PI_wm_alias")).isEmpty();
+    }
+
+    private static void stubSucceededWithCharge(String askedFor, String id) {
+        stripe.stubFor(WireMock.get(WireMock.urlEqualTo("/v1/payment_intents/" + askedFor)).willReturn(WireMock.aResponse()
+                .withHeader("Content-Type", "application/json")
+                .withBody("{\"id\":\"" + id + "\",\"object\":\"payment_intent\",\"status\":\"succeeded\",\"amount\":139979,"
+                        + "\"currency\":\"eur\",\"latest_charge\":\"ch_wm_1\"}")));
     }
 
     @Test
