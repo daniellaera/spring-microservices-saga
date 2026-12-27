@@ -44,6 +44,19 @@ public class OrderSteps {
         payWithCard(List.of(line(firstProduct, firstQuantity), line(secondProduct, secondQuantity)), "succeeded");
     }
 
+    /** The browser names its own price, and the card is charged exactly what it asks for. */
+    @When("the customer orders {int} {string} for {bigdecimal} each paid with an accepted card")
+    public void ordersForAPriceOfTheirOwn(int quantity, String product, BigDecimal price) {
+        payWithCard(List.of(new OrderLine(context.product(product).name(), quantity, price)), "succeeded");
+    }
+
+    @When("the customer orders {int} {string} and {int} {string} for {bigdecimal} each paid with an accepted card")
+    public void ordersTwoProductsTheSecondForAPriceOfTheirOwn(int firstQuantity, String firstProduct, int secondQuantity,
+                                                              String secondProduct, BigDecimal secondPrice) {
+        payWithCard(List.of(line(firstProduct, firstQuantity),
+                new OrderLine(context.product(secondProduct).name(), secondQuantity, secondPrice)), "succeeded");
+    }
+
     @When("the customer orders {int} {string} without a payment intent")
     public void ordersWithoutAPaymentIntent(int quantity, String product) {
         placeOrder(List.of(line(product, quantity)), null);
@@ -78,6 +91,12 @@ public class OrderSteps {
         long orderId = context.orderId();
         await().untilAsserted(() -> assertThat(shop.order(orderId, context.customerEmail()).path("status").asString())
                 .isEqualTo(status));
+    }
+
+    @Then("the customer is told the order was cancelled because of {word}")
+    public void theOrderWasCancelledBecauseOf(String reason) {
+        assertThat(shop.order(context.orderId(), context.customerEmail()).path("cancellationReason").asString())
+                .isEqualTo(reason);
     }
 
     @Then("one {word} payment transaction exists for the order")

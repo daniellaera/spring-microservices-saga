@@ -13,6 +13,8 @@ import org.testcontainers.utility.DockerImageName;
 import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -197,6 +199,22 @@ public final class SagaEnvironment {
 
     public KafkaTraffic kafka() {
         return kafkaTraffic;
+    }
+
+    /** Straight in inventory-service's database, as an admin does today. */
+    public void changePrice(long productId, BigDecimal price) {
+        try {
+            var result = postgres.execInContainer("psql", "-U", DB_USER, "-d", "inventorydb", "-v", "ON_ERROR_STOP=1",
+                    "-c", "UPDATE product SET price = " + price.toPlainString() + " WHERE id = " + productId);
+            if (result.getExitCode() != 0 || !result.getStdout().contains("UPDATE 1")) {
+                throw new IllegalStateException("Price not changed: " + result.getStdout() + result.getStderr());
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Price not changed", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Price not changed", e);
+        }
     }
 
     public List<String> serviceNames() {
