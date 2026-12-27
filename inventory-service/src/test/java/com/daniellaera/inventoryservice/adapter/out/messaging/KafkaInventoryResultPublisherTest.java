@@ -1,6 +1,7 @@
 package com.daniellaera.inventoryservice.adapter.out.messaging;
 
 import com.daniellaera.inventoryservice.domain.model.OrderLine;
+import com.daniellaera.inventoryservice.domain.model.RejectionReason;
 import com.daniellaera.inventoryservice.domain.model.ReservationDecision;
 import com.daniellaera.inventoryservice.domain.port.in.ReserveStockCommand;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,9 +34,10 @@ class KafkaInventoryResultPublisherTest {
 
     @Test
     void approved_echoesTheLegacyQuantity() {
-        InventoryResultEvent event = KafkaInventoryResultPublisher.toEvent(command(3), ReservationDecision.APPROVED);
+        InventoryResultEvent event = KafkaInventoryResultPublisher.toEvent(command(3), ReservationDecision.APPROVED, null);
 
         assertThat(event.status()).isEqualTo("APPROVED");
+        assertThat(event.reason()).isNull();
         assertThat(event.quantity()).isEqualTo(3);
         assertThat(event.items()).containsExactly(
                 new OrderItemEvent("MacBook Pro", 3, new BigDecimal("10.00"), new BigDecimal("30.00")));
@@ -43,16 +45,19 @@ class KafkaInventoryResultPublisherTest {
 
     @Test
     void rejected_hasQuantityZero() {
-        InventoryResultEvent event = KafkaInventoryResultPublisher.toEvent(command(3), ReservationDecision.REJECTED);
+        InventoryResultEvent event = KafkaInventoryResultPublisher.toEvent(command(3), ReservationDecision.REJECTED,
+                RejectionReason.PRICE_MISMATCH);
 
         assertThat(event.status()).isEqualTo("REJECTED");
+        assertThat(event.reason()).isEqualTo("PRICE_MISMATCH");
         assertThat(event.quantity()).isZero();
         assertThat(event.items()).hasSize(1);
     }
 
     @Test
     void rejected_withoutLegacyQuantity_stillHasQuantityZero() {
-        InventoryResultEvent event = KafkaInventoryResultPublisher.toEvent(command(null), ReservationDecision.REJECTED);
+        InventoryResultEvent event = KafkaInventoryResultPublisher.toEvent(command(null), ReservationDecision.REJECTED,
+                RejectionReason.INSUFFICIENT_STOCK);
 
         assertThat(event.quantity()).isZero();
     }

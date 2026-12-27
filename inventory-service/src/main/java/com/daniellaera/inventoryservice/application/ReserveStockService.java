@@ -1,7 +1,9 @@
 package com.daniellaera.inventoryservice.application;
 
 import com.daniellaera.inventoryservice.domain.model.ProductLockTimeoutException;
+import com.daniellaera.inventoryservice.domain.model.RejectionReason;
 import com.daniellaera.inventoryservice.domain.model.ReservationDecision;
+import com.daniellaera.inventoryservice.domain.model.ReservationOutcome;
 import com.daniellaera.inventoryservice.domain.model.UnknownProductException;
 import com.daniellaera.inventoryservice.domain.port.in.ReserveStockCommand;
 import com.daniellaera.inventoryservice.domain.port.in.ReserveStockUseCase;
@@ -49,19 +51,19 @@ public class ReserveStockService implements ReserveStockUseCase {
             return Optional.empty();
         }
 
-        ReservationDecision decision;
+        ReservationOutcome outcome;
         try {
-            decision = reserveWithinLockAttempts(command);
+            outcome = reserveWithinLockAttempts(command);
         } catch (UnknownProductException e) {
             // the reservation rolled back; rejecting lets the saga cancel the order instead of leaving it PENDING
             log.warn("=== Inventory: {} in orderId {} — REJECTING order", e.getMessage(), command.orderId());
-            decision = ReservationDecision.REJECTED;
+            outcome = ReservationOutcome.rejected(RejectionReason.UNKNOWN_PRODUCT);
         }
-        inventoryResultPublisher.publish(command, decision);
-        return Optional.of(decision);
+        inventoryResultPublisher.publish(command, outcome.decision(), outcome.reason());
+        return Optional.of(outcome.decision());
     }
 
-    private ReservationDecision reserveWithinLockAttempts(ReserveStockCommand command) {
+    private ReservationOutcome reserveWithinLockAttempts(ReserveStockCommand command) {
         for (int attempt = 1; ; attempt++) {
             try {
                 return stockReserver.reserve(command);
@@ -69,7 +71,7 @@ public class ReserveStockService implements ReserveStockUseCase {
                 if (attempt == lockAttempts) {
                     log.error("=== Inventory: {} — gave up on orderId {} after {} attempt(s), REJECTING order",
                             e.getMessage(), command.orderId(), attempt);
-                    return ReservationDecision.REJECTED;
+                    return ReservationOutcome.rejected(RejectionReason.PRODUCT_BUSY);
                 }
                 log.warn("=== Inventory: {} — orderId {} rolled back, attempt {} of {}", e.getMessage(),
                         command.orderId(), attempt, lockAttempts);

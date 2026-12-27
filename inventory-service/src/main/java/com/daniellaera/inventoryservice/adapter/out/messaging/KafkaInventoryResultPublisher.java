@@ -1,5 +1,6 @@
 package com.daniellaera.inventoryservice.adapter.out.messaging;
 
+import com.daniellaera.inventoryservice.domain.model.RejectionReason;
 import com.daniellaera.inventoryservice.domain.model.ReservationDecision;
 import com.daniellaera.inventoryservice.domain.port.in.ReserveStockCommand;
 import com.daniellaera.inventoryservice.domain.port.out.InventoryResultPublisher;
@@ -18,8 +19,8 @@ public class KafkaInventoryResultPublisher implements InventoryResultPublisher {
     private final ObjectMapper objectMapper;
 
     @Override
-    public void publish(ReserveStockCommand command, ReservationDecision decision) {
-        InventoryResultEvent result = toEvent(command, decision);
+    public void publish(ReserveStockCommand command, ReservationDecision decision, RejectionReason reason) {
+        InventoryResultEvent result = toEvent(command, decision, reason);
         try {
             kafkaTemplate.send("inventory-topic", objectMapper.writeValueAsString(result));
             log.info("=== Inventory: published {} to inventory-topic for orderId {}",
@@ -31,7 +32,8 @@ public class KafkaInventoryResultPublisher implements InventoryResultPublisher {
     }
 
     // quantity is the legacy single-item field: the requested quantity when approved, 0 when rejected
-    static InventoryResultEvent toEvent(ReserveStockCommand command, ReservationDecision decision) {
+    static InventoryResultEvent toEvent(ReserveStockCommand command, ReservationDecision decision,
+                                        RejectionReason reason) {
         return new InventoryResultEvent(
                 command.orderId(),
                 decision.name(),
@@ -41,7 +43,8 @@ public class KafkaInventoryResultPublisher implements InventoryResultPublisher {
                 command.totalAmount(),
                 command.userEmail(),
                 command.paymentIntentId(),
-                command.lines().stream().map(OrderItemEvents::of).toList()
+                command.lines().stream().map(OrderItemEvents::of).toList(),
+                reason != null ? reason.name() : null
         );
     }
 }
