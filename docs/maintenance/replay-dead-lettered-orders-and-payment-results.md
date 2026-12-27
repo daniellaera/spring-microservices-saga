@@ -28,6 +28,9 @@ replay them by hand. For an inventory result dead-lettered by payment-service, s
 - **Stock reservation** (`orders-topic`): skipped when the order already has a row in `stock_reservation`
   (logged `stock already reserved for orderId … — redelivery, skipping`). The order's stock is therefore reserved
   at most once.
+- **An order whose stock was not reserved is checked against today's prices** when it is replayed (ADR 21). If a price has
+  changed since, or the event has none, the order is not reserved but cancelled and refunded, with the reason
+  (`PRICE_MISMATCH`, `PRICE_MISSING`) on its timeline. Nobody has to act on it, but tell the customer to order again.
 - **Stock release** (`payment-topic`, FAILED): skipped when the order is in `compensation_log`, and a no-op for
   a SUCCESS result or an order without reservations.
 - **Payment result** (`payment-topic`, order-service): ignored when the order is no longer PENDING.

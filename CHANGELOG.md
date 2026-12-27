@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **A cancelled order says why** when inventory-service rejected it: `cancellationReason` on the order (Flyway V9 in orderdb,
+  nullable), an optional `reason` on the inventory and payment results and on `ORDER_CANCELLED` in the saga timeline.
+  A customer whose price changed before the payment reads that it had, and that the payment is refunded in full.
 - **Admin dashboard: a control room for the shop and its saga** ([ADR 19](docs/adr/0019-dashboard-read-model.md)).
   `/dashboard` for an admin shows what needs a person (failed events and refunds, orders pending for over 5 minutes, low
   stock, restocked in place), revenue, orders, confirmation rate and average order against the previous period, the saga
@@ -64,6 +67,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **An order could be paid at any price the browser sent**, an iPhone for 0.01 €. inventory-service compares every line and
+  the total with its own prices before it reserves anything; another price, a total that does not add up, a quantity below
+  one, the same product twice, or an event without prices rejects the order, which is cancelled and refunded
+  ([ADR 21](docs/adr/0021-prices-are-checked-by-inventory.md)).
+- **"Buy now" emptied the cart.** Only a cart checkout does.
+- **An order without an email was announced to every connected customer.** Only admins see it.
+- The same product on two lines of a request left a paid order PENDING, and an order without a price was a 500 (now 400).
 - **The gateway's admin rules could be passed by any logged-in user** by percent-encoding a letter (`/%61udit`), with HEAD,
   or with a trailing slash. They now match the path the route matches.
 - **`GET /transactions` was open to every logged-in user**: ADMIN only.

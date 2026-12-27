@@ -78,11 +78,11 @@ sequenceDiagram
     UI->>O: POST /orders with the paymentIntentId
     O->>O: order PENDING + outbox row, one transaction
     O-->>I: orders-topic (at least once)
-    alt every item in stock
-        I->>I: lock the products in name order, reserve, deduct
+    alt every line at the shop's price, and every item in stock
+        I->>I: lock the products in name order, check prices, reserve, deduct
         I-->>P: inventory-topic APPROVED
-    else not enough stock, an unknown product, or a product still locked after 3 tries of 3 s
-        I-->>P: inventory-topic REJECTED
+    else another price or total, not enough stock, an unknown product, or one still locked after 3 tries of 3 s
+        I-->>P: inventory-topic REJECTED, with the reason
     end
     P->>S: retrieve the PaymentIntent
     alt APPROVED, and the intent paid exactly this order
@@ -251,7 +251,7 @@ It only accepts a database on localhost, and sends nothing to Kafka.
 ### Saga Pattern (Choreography)
 Order placement runs a distributed saga across three services via Kafka (see the diagram above):
 1. `order-service` creates the order (PENDING) and an outbox row in one transaction → `orders-topic`
-2. `inventory-service` reserves the stock of every item, or rejects the order → `inventory-topic`
+2. `inventory-service` checks every price and the total against its own prices ([ADR 21](docs/adr/0021-prices-are-checked-by-inventory.md)) and reserves the stock of every item, or rejects the order → `inventory-topic`
 3. `payment-service` verifies the Stripe PaymentIntent (status, amount, currency, one order per intent) → `payment-topic`
 4. `order-service` marks the order CONFIRMED or CANCELLED
 5. On failure: reserved stock is released, and a captured payment is refunded
@@ -286,7 +286,8 @@ Admin-only REST API with full event history, paginated and filtered on the serve
 ### Saga Timeline
 Every saga audit event carries the order id as its `correlationId`, so audit-trail-service can show one order's
 saga in order: `ORDER_CREATED → STOCK_DEDUCTED → PAYMENT_* → ORDER_*`, or the compensation with
-`STOCK_RESTORED` / `PAYMENT_REFUNDED`. In shop-ui an admin opens it from the audit trail or from an order on the
+`STOCK_RESTORED` / `PAYMENT_REFUNDED`. A cancelled order shows why inventory rejected it, for example
+`PRICE_MISMATCH`. In shop-ui an admin opens it from the audit trail or from an order on the
 dashboard (`/audit/orders/:orderId`); times are shown in the browser's time zone. Events recorded before the
 correlation id are matched by their entity ([ADR 18](docs/adr/0018-saga-timeline-correlation-id.md)).
 
