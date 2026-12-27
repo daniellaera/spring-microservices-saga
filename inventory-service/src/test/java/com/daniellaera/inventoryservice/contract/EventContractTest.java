@@ -109,6 +109,15 @@ class EventContractTest {
                 new BigDecimal("179.00"), "buyer@test.com", null));
     }
 
+    // the reason this service gave comes back with the payment result; the compensation has no use for it
+    @Test
+    void paymentEvent_withAReason_isReadLikeOneWithout() {
+        String withReason = compact(fixture("payment-event-legacy-single-item.json")).replaceFirst("}$", ",\"reason\":\"PRICE_MISMATCH\"}");
+
+        assertThat(objectMapper.readValue(withReason, PaymentEvent.class)).isEqualTo(
+                objectMapper.readValue(fixture("payment-event-legacy-single-item.json"), PaymentEvent.class));
+    }
+
     // ─── inventory-topic ─────────────────────────────────────────────────────
 
     // The command is what the order listener makes of the input fixture, so the whole adapter path is pinned

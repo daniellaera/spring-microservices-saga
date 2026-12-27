@@ -13,7 +13,7 @@ public record InventoryResultEvent(
         String userEmail,
         String paymentIntentId,
         List<OrderItemEvent> items,
-        // why inventory rejected the order; absent when it approved it, and in events from before 1.2.0
+        // why inventory rejected the order; absent when it approved it, and in events from before ADR 21
         String reason
 ) {
 
